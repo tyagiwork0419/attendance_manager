@@ -42,9 +42,13 @@
   <script src="flutter.js" defer></script>
   <style>
     #splash {
-      position: fixed; inset: 0; display: flex;
-      align-items: center; justify-content: center;
-      background: #fff; z-index: 10;
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 16px;
+      background: #fff; color: #555; font-family: sans-serif; z-index: 10;
+    }
+    #splash .title {
+      position: absolute; top: 12%; left: 0; right: 0; text-align: center;
+      font-size: 32px; font-weight: bold; color: #2196f3;
     }
     /* Flutter の CircularProgressIndicator（36px・太さ4・青）に合わせる */
     #splash .spinner {
