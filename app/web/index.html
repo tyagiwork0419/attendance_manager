@@ -58,7 +58,11 @@
 </head>
 <body>
   <!-- Flutter 本体の読み込み中に表示する。最初のフレームが描画されたら消す。 -->
-  <div id="splash"><div class="spinner"></div></div>
+  <div id="splash">
+    <div class="title">勤怠管理アプリ</div>
+    <div class="spinner"></div>
+    <div>読み込み中…</div>
+  </div>
   <script>
     window.addEventListener('load', function(ev) {
       // Download main.dart.js
