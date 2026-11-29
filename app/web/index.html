@@ -40,13 +40,15 @@
   <script src="flutter.js" defer></script>
   <style>
     #splash {
-      position: fixed; inset: 0; display: flex; flex-direction: column;
-      align-items: center; justify-content: center; gap: 16px;
-      background: #fff; color: #555; font-family: sans-serif; z-index: 10;
+      position: fixed; inset: 0; display: flex;
+      align-items: center; justify-content: center;
+      background: #fff; z-index: 10;
     }
+    /* Flutter の CircularProgressIndicator（36px・太さ4・青）に合わせる */
     #splash .spinner {
-      width: 40px; height: 40px; border: 4px solid #ddd;
-      border-top-color: #2196f3; border-radius: 50%;
+      width: 36px; height: 36px; box-sizing: border-box;
+      border: 4px solid transparent; border-top-color: #2196f3;
+      border-right-color: #2196f3; border-radius: 50%;
       animation: splash-spin 1s linear infinite;
     }
     @keyframes splash-spin { to { transform: rotate(360deg); } }
@@ -54,7 +56,7 @@
 </head>
 <body>
   <!-- Flutter 本体の読み込み中に表示する。最初のフレームが描画されたら消す。 -->
-  <div id="splash"><div class="spinner"></div><div>勤怠管理を読み込んでいます…</div></div>
+  <div id="splash"><div class="spinner"></div></div>
   <script>
     window.addEventListener('load', function(ev) {
       // Download main.dart.js
