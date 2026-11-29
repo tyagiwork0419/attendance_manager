@@ -173,8 +173,7 @@ class _CommandButtonsState extends State<CommandButtons> {
           builder: (_) {
             return AlertDialog(
               title: const Text('注意'),
-              content: Text('$conflict
-このまま記録しますか？'),
+              content: Text('$conflict\nこのまま記録しますか？'),
               actions: [
                 TextButton(
                     onPressed: () => Navigator.pop(context, false),
