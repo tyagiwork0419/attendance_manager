@@ -61,7 +61,7 @@ class PunchSequence {
         : AttendType.clockIn.toStr;
 
     return '${_timeFormat.format(conflict.dateTime)} に${type.toStr}が記録されています。\n'
-        '先に$neededを記録してください。';
+        '$neededの記録が抜けているかもしれません。';
   }
 
   static bool _isSameDay(DateTime a, DateTime b) {

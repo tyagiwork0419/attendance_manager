@@ -9,7 +9,6 @@ import '../../services/attendance_service.dart';
 import '../../services/gas_client.dart';
 import '../pages/timecard_page.dart';
 import 'dialogs/datetime_picker_dialog.dart';
-import 'dialogs/error_dialog.dart';
 import 'dialogs/loading_overlay.dart';
 import 'dialogs/login_dialog.dart';
 
@@ -163,14 +162,32 @@ class _CommandButtonsState extends State<CommandButtons> {
       return;
     }
 
+    // 並びがおかしくても記録は止めない。注意を出して、続けるか選んでもらう。
     String? conflict = _findSequenceConflict(type, dateTime);
     if (conflict != null) {
       if (!mounted) {
         return;
       }
-      await ErrorDialog.showMessage(context,
-          title: '打刻できません', content: conflict);
-      return;
+      bool? proceed = await showDialog<bool>(
+          context: context,
+          builder: (_) {
+            return AlertDialog(
+              title: const Text('注意'),
+              content: Text('$conflict
+このまま記録しますか？'),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('キャンセル')),
+                TextButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('記録する')),
+              ],
+            );
+          });
+      if (proceed != true) {
+        return;
+      }
     }
 
     try {
