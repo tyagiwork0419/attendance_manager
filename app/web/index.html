@@ -68,11 +68,12 @@
           engineInitializer.initializeEngine().then(function(appRunner) {
             appRunner.runApp();
           }).then(function() {
-            // 最初のフレームが出るまで少し待ってから消す。
+            // 通常は画面側（hideSplash）が最初のデータ到着後に消す。
+            // 何らかの理由で消えなかった場合の保険として、一定時間後に消す。
             setTimeout(function() {
               var splash = document.getElementById('splash');
               if (splash) splash.remove();
-            }, 300);
+            }, 15000);
           });
         }
       });

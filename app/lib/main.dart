@@ -1,6 +1,7 @@
 import 'package:attendance_manager/services/attendance_service.dart';
 import 'package:attendance_manager/services/device_session.dart';
 import 'package:attendance_manager/services/gas_client.dart';
+import 'package:attendance_manager/services/splash.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -40,6 +41,9 @@ class _MyAppState extends State<MyApp> {
     _isDeviceRegistered = widget.attendanceService.isDeviceRegistered;
     if (_isDeviceRegistered) {
       _startSession();
+    } else {
+      // 登録画面にはデータ待ちが無いので、最初のフレームで消す。
+      WidgetsBinding.instance.addPostFrameCallback((_) => hideSplash());
     }
   }
 

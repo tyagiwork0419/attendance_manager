@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../models/attend_data.dart';
 import '../../services/attendance_service.dart';
 import '../../services/gas_client.dart';
+import '../../services/splash.dart';
 import '../../application/constants.dart';
 
 import '../components/data_table_view.dart';
@@ -134,7 +135,7 @@ class _MyHomePageState extends State<MyHomePage> {
     });
 
     _loadUserNames();
-    _getByDateTime(_selectedDate);
+    _getByDateTime(_selectedDate).whenComplete(hideSplash);
   }
 
   Future<void> _loadUserNames() async {
