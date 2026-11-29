@@ -74,6 +74,21 @@ class _MyHomePageState extends State<MyHomePage> {
 
   int _choiceIndex = 0;
 
+  /// 自分の分だけを表示する画面かどうか。個人名義の端末では既定でこちら。
+  /// メニューから全員の画面（従来の画面）に切り替えられる。
+  late bool _personalView;
+
+  /// 自分の画面を使える端末か。タイムカードから開いた画面（名前固定）は対象外。
+  bool get _canUsePersonalView =>
+      _isPersonalDevice && widget.fixedName == null;
+
+  /// 表に出すデータ。自分の画面では自分の分だけに絞る。
+  List<AttendData> get _visibleData => _personalView
+      ? _dataList
+          .where((AttendData d) => d.name == _attendanceService.deviceUser)
+          .toList()
+      : _dataList;
+
   /// この端末が個人名義かどうか。個人名義なら打刻対象はその人に固定され、
   /// 名前選択ボタンは表示しない（共有端末でのみ選ばせる）。
   bool get _isPersonalDevice => _attendanceService.deviceUser != null;
@@ -106,6 +121,7 @@ class _MyHomePageState extends State<MyHomePage> {
     _clockDate = now;
     _selectedDate = widget.initialDate ?? now;
     _isLoading = false;
+    _personalView = _canUsePersonalView;
 
     Timer.periodic(Constants.wait100Milliseconds, (Timer timer) {
       DateTime now = DateTime.now();
@@ -166,8 +182,9 @@ class _MyHomePageState extends State<MyHomePage> {
 
   List<ExpandableTableRow> _createRows() {
     List<ExpandableTableRow> rows = [];
-    for (int i = 0; i < _dataList.length; ++i) {
-      AttendData data = _dataList[i];
+    final List<AttendData> visible = _visibleData;
+    for (int i = 0; i < visible.length; ++i) {
+      AttendData data = visible[i];
       String typeStr = data.type.toStr;
       if (data.type == AttendType.paidHoliday) {
         typeStr = data.remarksToString(', ');
@@ -330,6 +347,11 @@ class _MyHomePageState extends State<MyHomePage> {
 
   Future<void> _onMenuSelected(AppBarMenu item) async {
     switch (item) {
+      case AppBarMenu.switchView:
+        setState(() {
+          _personalView = !_personalView;
+        });
+        break;
       case AppBarMenu.changePassword:
         await _changePassword();
         break;
@@ -609,7 +631,10 @@ class _MyHomePageState extends State<MyHomePage> {
         appBar: MyAppBar(
                 title: widget.title,
                 version: Constants.version,
-                onMenuSelected: _onMenuSelected)
+                onMenuSelected: _onMenuSelected,
+                switchViewLabel: !_canUsePersonalView
+                    ? null
+                    : (_personalView ? '全員の画面に切り替え' : '自分の画面に切り替え'))
             .appBar(context),
         body: SingleChildScrollView(
             child: Padding(
@@ -648,7 +673,7 @@ class _MyHomePageState extends State<MyHomePage> {
                             isLoading: _isLoading)))),
             //_buttons(),
             // 名前一覧の取得前は打刻対象が確定しないため操作ボタンを出さない。
-            if (_userNames.isNotEmpty)
+            if (_userNames.isNotEmpty || _personalView)
               CommandButtons(_attendanceService, _chooseName, dateTime,
                   dataList: _dataList,
                   onPickDate: _onPickDate,

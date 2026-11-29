@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../application/constants.dart';
 
 /// AppBar のメニュー項目。
-enum AppBarMenu { changePassword, deviceSettings, settings }
+enum AppBarMenu { switchView, changePassword, deviceSettings, settings }
 
 class MyAppBar {
   final String title;
@@ -12,7 +12,14 @@ class MyAppBar {
   /// メニューを出す場合に指定する。null ならメニュー自体を表示しない。
   final void Function(AppBarMenu item)? onMenuSelected;
 
-  const MyAppBar({required this.title, this.version, this.onMenuSelected});
+  /// 表示切り替えの項目名。null なら項目自体を出さない（共有端末など）。
+  final String? switchViewLabel;
+
+  const MyAppBar(
+      {required this.title,
+      this.version,
+      this.onMenuSelected,
+      this.switchViewLabel});
 
   AppBar appBar(BuildContext context) {
     return AppBar(
@@ -30,16 +37,21 @@ class MyAppBar {
           PopupMenuButton<AppBarMenu>(
             icon: const Icon(Icons.more_vert),
             onSelected: onMenuSelected,
-            itemBuilder: (context) => const [
-              PopupMenuItem(
+            itemBuilder: (context) => [
+              if (switchViewLabel != null)
+                PopupMenuItem(
+                  value: AppBarMenu.switchView,
+                  child: Text(switchViewLabel!),
+                ),
+              const PopupMenuItem(
                 value: AppBarMenu.changePassword,
                 child: Text('パスワードの変更'),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: AppBarMenu.deviceSettings,
                 child: Text('端末の設定'),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: AppBarMenu.settings,
                 child: Text('設定'),
               ),
