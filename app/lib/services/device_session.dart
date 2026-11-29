@@ -1,4 +1,4 @@
-import 'package:universal_html/html.dart' as html;
+import 'device_storage.dart';
 
 /// 端末トークンの永続化を担う。
 ///
@@ -12,6 +12,11 @@ class DeviceSession {
   static const String _tokenKey = 'attendance.deviceToken';
   static const String _userKey = 'attendance.deviceUser';
 
+  final DeviceStorage _storage;
+
+  DeviceSession({DeviceStorage? storage})
+      : _storage = storage ?? DeviceStorage();
+
   String? _token;
 
   /// この端末の名義。共有端末として登録した場合は null。
@@ -23,11 +28,11 @@ class DeviceSession {
 
   /// 起動時に一度だけ呼ぶ。
   void load() {
-    final storage = html.window.localStorage;
-    final String? token = storage[_tokenKey];
+    final DeviceStorage storage = _storage;
+    final String? token = storage.read(_tokenKey);
     _token = (token == null || token.isEmpty) ? null : token;
 
-    final String? user = storage[_userKey];
+    final String? user = storage.read(_userKey);
     _user = (user == null || user.isEmpty) ? null : user;
   }
 
@@ -35,12 +40,12 @@ class DeviceSession {
     _token = token;
     _user = (user == null || user.isEmpty) ? null : user;
 
-    final storage = html.window.localStorage;
-    storage[_tokenKey] = token;
+    final DeviceStorage storage = _storage;
+    storage.write(_tokenKey, token);
     if (_user == null) {
       storage.remove(_userKey);
     } else {
-      storage[_userKey] = _user!;
+      storage.write(_userKey, _user!);
     }
   }
 
@@ -49,7 +54,7 @@ class DeviceSession {
     _token = null;
     _user = null;
 
-    final storage = html.window.localStorage;
+    final DeviceStorage storage = _storage;
     storage.remove(_tokenKey);
     storage.remove(_userKey);
   }

@@ -1,0 +1,122 @@
+import 'dart:convert';
+
+import 'package:attendance_manager/models/attend_data.dart';
+import 'package:attendance_manager/services/attendance_service.dart';
+import 'package:attendance_manager/services/device_session.dart';
+import 'package:attendance_manager/services/gas_client.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+Map<String, dynamic> _row(int id, String name, String type, String dateTime) =>
+    {
+      'id': id,
+      'name': name,
+      'type': type,
+      'dateTime': dateTime,
+      'status': 'normal',
+      'remarks': '',
+    };
+
+http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
+    utf8.encode(json.encode(body)), status,
+    headers: {'content-type': 'application/json; charset=utf-8'});
+
+/// 送られたリクエストを記録し、[handler] の結果を `{ok: true, result: ...}` で返す。
+class _Fixture {
+  final List<Map<String, dynamic>> sent = [];
+  late final AttendanceService service;
+  late final DeviceSession session;
+
+  _Fixture(dynamic Function(Map<String, dynamic> request) handler,
+      {bool registered = true}) {
+    session = DeviceSession();
+    if (registered) {
+      session.save('device-token', '山田');
+    }
+    final http.Client client = MockClient((http.Request request) async {
+      final Map<String, dynamic> body =
+          json.decode(request.body) as Map<String, dynamic>;
+      sent.add(body);
+      return _json({'ok': true, 'result': handler(body)});
+    });
+    service = AttendanceService(
+        GasClient('https://example.test/api', session, httpClient: client));
+  }
+}
+
+void main() {
+  test('日付の取得は selectByDate を呼び、行を AttendData にする', () async {
+    final _Fixture f = _Fixture((_) => [
+          _row(1, '山田', '出勤', '2026/11/29 09:00:00'),
+        ]);
+
+    final List<AttendData> result = await f.service
+        .getByDateTime('2026年', '11月', DateTime(2026, 11, 29, 12));
+
+    expect(result.single.name, '山田');
+    expect(result.single.type, AttendType.clockIn);
+    expect(f.sent.single['action'], 'selectByDate');
+    expect(f.sent.single['deviceToken'], 'device-token');
+    expect(f.sent.single['parameters']['dateTime'], '2026/11/29 12:00:00');
+  });
+
+  test('名前での取得は時刻順に並べ直す', () async {
+    final _Fixture f = _Fixture((_) => [
+          _row(2, '山田', '退勤', '2026/11/29 18:00:00'),
+          _row(1, '山田', '出勤', '2026/11/29 09:00:00'),
+        ]);
+
+    final List<AttendData> result =
+        await f.service.getByName('2026年', '11月', '山田');
+
+    expect(result.map((AttendData d) => d.id), [1, 2]);
+  });
+
+  test('年一覧は昇順で返し、2回目以降は通信しない', () async {
+    final _Fixture f = _Fixture((_) => [2026, 2024, 2025]);
+
+    expect(await f.service.getAvailableYears(), [2024, 2025, 2026]);
+    expect(await f.service.getAvailableYears(), [2024, 2025, 2026]);
+
+    expect(f.sent.length, 1);
+  });
+
+  test('設定を読み込むと標準労働時間に反映される', () async {
+    final _Fixture f =
+        _Fixture((_) => {'standardWorkHoursPerDay': 7.5});
+
+    await f.service.primeSettings();
+
+    expect(f.service.standardWorkHoursPerDay, 7.5);
+  });
+
+  test('登録解除された端末のエラーでは端末登録を破棄する', () async {
+    final http.Client client = MockClient((_) async => _json({
+          'ok': false,
+          'error': '端末が無効です',
+          'code': 'device_unauthorized',
+        }));
+    final DeviceSession session = DeviceSession()..save('old-token', '山田');
+    final AttendanceService service = AttendanceService(
+        GasClient('https://example.test/api', session, httpClient: client));
+
+    await expectLater(
+        service.getByName('2026年', '11月', '山田'),
+        throwsA(isA<GasException>()
+            .having((GasException e) => e.isDeviceUnauthorized, 'code', true)));
+
+    expect(service.isDeviceRegistered, false);
+  });
+
+  test('HTTP エラーは GasException になる', () async {
+    final http.Client client =
+        MockClient((_) async => http.Response('oops', 500));
+    final AttendanceService service = AttendanceService(GasClient(
+        'https://example.test/api', DeviceSession(),
+        httpClient: client));
+
+    await expectLater(
+        service.getByName('2026年', '11月', '山田'), throwsA(isA<GasException>()));
+  });
+}

@@ -33,7 +33,11 @@ class GasClient {
   /// 本人確認用の短命セッション。他人のタイムカードを開くときだけ使う。
   String? _sessionToken;
 
-  GasClient(this._webAppUrl, this._device);
+  final http.Client _http;
+
+  /// [httpClient] はテストで通信を差し替えるためのもの。
+  GasClient(this._webAppUrl, this._device, {http.Client? httpClient})
+      : _http = httpClient ?? http.Client();
 
   bool get isAuthenticated => _sessionToken != null;
 
@@ -53,7 +57,7 @@ class GasClient {
   };
 
   Future<dynamic> _send(Map<String, dynamic> payload) async {
-    final http.Response response = await http.post(
+    final http.Response response = await _http.post(
       Uri.parse(_webAppUrl),
       headers: _headers,
       body: json.encode(payload),
