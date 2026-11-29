@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <!-- Flutter が起動するまでの間も、スピナーを実寸で表示するために必要 -->
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="A new Flutter project.">
 
@@ -45,6 +45,7 @@
       position: fixed; inset: 0; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 16px;
       background: #fff; color: #555; font-family: sans-serif; z-index: 10;
+      -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
     }
     #splash .title {
       position: absolute; top: 12%; left: 0; right: 0; text-align: center;
