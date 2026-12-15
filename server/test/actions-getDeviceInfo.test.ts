@@ -24,6 +24,7 @@ describe('getDeviceInfo', () => {
     expect(await getDeviceInfo(makeClient(USERS), { user: '八木' })).toEqual({
       user: '八木',
       isAdmin: true,
+      canShare: true,
     });
   });
 
@@ -31,12 +32,17 @@ describe('getDeviceInfo', () => {
     expect(await getDeviceInfo(makeClient(USERS), { user: '大滝' })).toEqual({
       user: '大滝',
       isAdmin: false,
+      canShare: false,
     });
   });
 
   it('reports a shared device (no owner) as not admin without reading the sheet', async () => {
     const client = makeClient(USERS);
-    expect(await getDeviceInfo(client, { user: '' })).toEqual({ user: '', isAdmin: false });
+    expect(await getDeviceInfo(client, { user: '' })).toEqual({
+      user: '',
+      isAdmin: false,
+      canShare: false,
+    });
     expect(client.getValues).not.toHaveBeenCalled();
   });
 
@@ -44,6 +50,19 @@ describe('getDeviceInfo', () => {
     expect(await getDeviceInfo(makeClient(USERS), { user: '消えた人' })).toEqual({
       user: '消えた人',
       isAdmin: false,
+      canShare: false,
+    });
+  });
+
+  it('reports canShare for an owner granted the shared_device permission', async () => {
+    const client = makeClient([
+      ['name', 'password', 'role', 'shared_device'],
+      ['大滝', '222222', '', 'TRUE'],
+    ]);
+    expect(await getDeviceInfo(client, { user: '大滝' })).toEqual({
+      user: '大滝',
+      isAdmin: false,
+      canShare: true,
     });
   });
 

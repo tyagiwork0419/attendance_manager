@@ -133,3 +133,32 @@ describe('setSharedDevicePermission', () => {
     expect(client.batchUpdateValues).not.toHaveBeenCalled();
   });
 });
+
+describe('shared-device permission actions without a password', () => {
+  it('lists permissions for a server-verified admin actor', async () => {
+    const result = await getSharedDevicePermissions(makeClient(USERS), {}, '八木');
+    expect(result.ok).toBe(true);
+  });
+
+  it('grants the permission for a server-verified admin actor', async () => {
+    const client = makeClient(USERS);
+    const result = await setSharedDevicePermission(
+      client,
+      { target: '大滝', allowed: true },
+      '八木'
+    );
+    expect(result).toEqual({ ok: true, result: { name: '大滝', canShare: true } });
+    expect(client.batchUpdateValues).toHaveBeenCalled();
+  });
+
+  it('rejects a non-admin actor', async () => {
+    const client = makeClient(USERS);
+    const result = await setSharedDevicePermission(
+      client,
+      { target: '大滝', allowed: true },
+      '田中'
+    );
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+    expect(client.batchUpdateValues).not.toHaveBeenCalled();
+  });
+});

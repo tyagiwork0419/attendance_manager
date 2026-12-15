@@ -14,7 +14,6 @@ import '../../services/splash.dart';
 import '../../application/constants.dart';
 
 import '../components/data_table_view.dart';
-import '../components/dialogs/admin_login_dialog.dart';
 import '../components/dialogs/change_password_dialog.dart';
 import '../components/dialogs/delete_dialog.dart';
 import '../components/dialogs/login_dialog.dart';
@@ -83,6 +82,9 @@ class _MyHomePageState extends State<MyHomePage> {
 
   /// 端末の持ち主が管理者か。個人端末で起動時にサーバーから取る。
   bool _ownerIsAdmin = false;
+
+  /// 端末の持ち主に共有端末の権限があるか。個人端末で起動時にサーバーから取る。
+  bool _ownerCanShare = false;
 
   /// メニューからログインした人が管理者か。ログイン時にサーバーが返した値。
   bool _loggedInIsAdmin = false;
@@ -169,6 +171,7 @@ class _MyHomePageState extends State<MyHomePage> {
       }
       setState(() {
         _ownerIsAdmin = info['isAdmin'] == true;
+        _ownerCanShare = info['canShare'] == true;
       });
     } catch (_) {
       // 表示用の情報なので、失敗しても画面は止めない。
@@ -397,6 +400,9 @@ class _MyHomePageState extends State<MyHomePage> {
       case AppBarMenu.deviceSettings:
         await _openDeviceSettings();
         break;
+      case AppBarMenu.switchToShared:
+        await _switchToShared();
+        break;
       case AppBarMenu.settings:
         await _openSettings();
         break;
@@ -442,33 +448,83 @@ class _MyHomePageState extends State<MyHomePage> {
     });
   }
 
-  /// 管理者設定画面を開く。管理者のパスワードで確認できた場合のみ遷移する。
+  /// 管理者設定画面を開く。パスワードは求めず、サーバーが端末の持ち主か
+  /// ログイン済みのセッションで管理者かを確認する。
   Future<void> _openSettings() async {
-    final Object? result = await showDialog<Object?>(
-        context: context,
-        builder: (_) {
-          return AdminLoginDialog(
-            attendanceService: _attendanceService,
-            userNames: _userNames,
-            initialName: _viewName,
-          );
-        });
-
-    if (result == null || !mounted) {
+    final Map<String, dynamic> settings;
+    try {
+      settings = await _attendanceService.getAdminSettings();
+    } catch (e) {
+      if (mounted) {
+        _handleError(e);
+      }
       return;
     }
 
-    final Map<String, dynamic> verified = result as Map<String, dynamic>;
+    if (!mounted) {
+      return;
+    }
 
     await Navigator.push(
         context,
         MaterialPageRoute(
             builder: (context) => SettingsPage(
                 attendanceService: _attendanceService,
-                adminName: verified['name'] as String,
-                adminPassword: verified['password'] as String,
-                initialSettings:
-                    verified['settings'] as Map<String, dynamic>)));
+                initialSettings: settings)));
+  }
+
+  /// この端末を共有端末にする。パスワードは求めない（持ち主に権限があることが確認）。
+  /// 個人の端末に戻すには、共有端末の「端末の設定」でパスワードが要る。
+  Future<void> _switchToShared() async {
+    final bool? confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('共有端末モードにする'),
+            content: const Text(
+                'この端末を共有端末にします。個人の画面に戻すには、パスワードの入力が必要です。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('キャンセル'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('共有端末にする'),
+              ),
+            ],
+          );
+        });
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    try {
+      await _attendanceService.switchToSharedDevice();
+    } catch (e) {
+      if (mounted) {
+        _handleError(e);
+      }
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    // 名義が共有になるので、個人の画面の状態を捨てて描き直す。
+    setState(() {
+      _loggedInName = null;
+      _loggedInIsAdmin = false;
+      _loggedOut = false;
+      _ownerIsAdmin = false;
+      _ownerCanShare = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('共有端末に変更しました')),
+    );
   }
 
   Future<void> _openDeviceSettings() async {
@@ -733,6 +789,8 @@ class _MyHomePageState extends State<MyHomePage> {
                 loggedIn: _viewName != null,
                 userLabel: _viewName,
                 showDeviceSettings: !_isPersonalDevice,
+                showSwitchToShared:
+                    _isPersonalDevice && widget.fixedName == null && _ownerCanShare,
                 showSettings: canOpenSettings(
                     viewName: _viewName,
                     loggedInName: _loggedInName,

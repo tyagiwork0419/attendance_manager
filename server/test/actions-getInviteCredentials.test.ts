@@ -73,3 +73,16 @@ describe('getInviteCredentials', () => {
     expect(result).toMatchObject({ ok: false, code: 'user_not_found' });
   });
 });
+
+describe('getInviteCredentials without a password', () => {
+  it('works for a server-verified admin actor', async () => {
+    const result = await getInviteCredentials(makeClient(USERS), { target: '大滝' }, '八木');
+    expect(result).toEqual({ ok: true, result: { user: '大滝', password: '222222' } });
+  });
+
+  it('rejects a non-admin actor and never reveals a password', async () => {
+    const result = await getInviteCredentials(makeClient(USERS), { target: '八木' }, '大滝');
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+    expect(JSON.stringify(result)).not.toContain('111111');
+  });
+});

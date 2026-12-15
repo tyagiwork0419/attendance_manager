@@ -347,7 +347,10 @@ describe('dispatch: account actions', () => {
       JSON.stringify({ action: 'getDeviceInfo', deviceToken: token }),
       servicesWithDevice() // 端末の持ち主は管理者の八木
     );
-    expect(result).toEqual({ ok: true, result: { user: '八木', isAdmin: true } });
+    expect(result).toEqual({
+      ok: true,
+      result: { user: '八木', isAdmin: true, canShare: true },
+    });
   });
 
   it('shared-device permission actions require a registered device token', async () => {
@@ -396,5 +399,107 @@ describe('dispatch: unexpected errors', () => {
 
     const result = await dispatch(JSON.stringify({ action: 'getUsers' }), services);
     expect(result).toEqual({ ok: false, error: 'サーバー内部エラー', code: 'internal_error' });
+  });
+});
+
+describe('dispatch: admin actions without a password', () => {
+  const deviceToken = 'admin-device-token';
+
+  function servicesWithOwner(owner: string) {
+    return makeServices({
+      usersClient: makeUsersClient([
+        DEVICE_HEADER,
+        [sha256Hex(deviceToken), owner, '', '', '', 'FALSE'],
+      ]),
+    });
+  }
+
+  const read = (extra: Record<string, unknown> = {}) =>
+    JSON.stringify({ action: 'getAdminSettings', deviceToken, ...extra });
+
+  it('allows an admin-owned device to open settings without a password', async () => {
+    const result = await dispatch(read(), servicesWithOwner('八木'));
+    expect(result.ok).toBe(true);
+  });
+
+  it('allows an admin session on a shared device to open settings without a password', async () => {
+    const session = signSessionToken({ name: '八木', ttlSeconds: 600 }, SECRET);
+    const result = await dispatch(read({ token: session }), servicesWithOwner(''));
+    expect(result.ok).toBe(true);
+  });
+
+  it('refuses a shared device with no session', async () => {
+    const result = await dispatch(read(), servicesWithOwner(''));
+    expect(result).toMatchObject({ ok: false, code: 'unauthorized' });
+  });
+
+  it('refuses an ordinary owner even if the client claims to be an admin by name', async () => {
+    const result = await dispatch(read({ name: '八木' }), servicesWithOwner('大滝'));
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+  });
+
+  it('refuses an invalid session token on a shared device', async () => {
+    const result = await dispatch(read({ token: 'forged' }), servicesWithOwner(''));
+    expect(result).toMatchObject({ ok: false, code: 'unauthorized' });
+  });
+
+  it('prefers the session over the device owner', async () => {
+    // 管理者の端末でも、本人確認済みの一般ユーザーのセッションで来たら一般として扱う。
+    const session = signSessionToken({ name: '大滝', ttlSeconds: 600 }, SECRET);
+    const result = await dispatch(read({ token: session }), servicesWithOwner('八木'));
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+  });
+
+  it('applies the same rule to getInviteCredentials', async () => {
+    const body = (owner: string) =>
+      dispatch(
+        JSON.stringify({ action: 'getInviteCredentials', deviceToken, target: '大滝' }),
+        servicesWithOwner(owner)
+      );
+    expect(await body('八木')).toEqual({
+      ok: true,
+      result: { user: '大滝', password: '222222' },
+    });
+    expect(await body('大滝')).toMatchObject({ ok: false, code: 'admin_required' });
+  });
+});
+
+describe('dispatch: switchToSharedDevice', () => {
+  const deviceToken = 'switch-token';
+
+  it('requires a registered device token', async () => {
+    const result = await dispatch(
+      JSON.stringify({ action: 'switchToSharedDevice', deviceToken: 'not-registered' }),
+      makeServices()
+    );
+    expect(result).toMatchObject({ ok: false, code: 'device_unauthorized' });
+  });
+
+  it('turns an admin-owned device into a shared device', async () => {
+    const usersClient = makeUsersClient([
+      DEVICE_HEADER,
+      [sha256Hex(deviceToken), '八木', '', '', '', 'FALSE'],
+    ]);
+    const result = await dispatch(
+      JSON.stringify({ action: 'switchToSharedDevice', deviceToken }),
+      makeServices({ usersClient })
+    );
+    expect(result).toEqual({ ok: true, result: { user: '', shared: true } });
+    expect(usersClient.batchUpdateValues).toHaveBeenCalledWith([
+      { range: 'devices!B2', values: [['']] },
+    ]);
+  });
+
+  it('refuses an ordinary owner', async () => {
+    const result = await dispatch(
+      JSON.stringify({ action: 'switchToSharedDevice', deviceToken }),
+      makeServices({
+        usersClient: makeUsersClient([
+          DEVICE_HEADER,
+          [sha256Hex(deviceToken), '大滝', '', '', '', 'FALSE'],
+        ]),
+      })
+    );
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
   });
 });

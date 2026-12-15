@@ -14,9 +14,10 @@ import { verifyAdmin } from './adminSettings.js';
  */
 export async function getSharedDevicePermissions(
   client: SheetsClient,
-  args: { name?: unknown; password?: unknown }
+  args: { name?: unknown; password?: unknown },
+  actor?: string
 ): Promise<ActionResult<UserPermission[]>> {
-  const verified = await verifyAdmin(client, args, '管理者のみ利用できます');
+  const verified = await verifyAdmin(client, args, '管理者のみ利用できます', actor);
   if ('error' in verified) {
     return verified.error;
   }
@@ -31,9 +32,10 @@ export async function getSharedDevicePermissions(
  */
 export async function setSharedDevicePermission(
   client: SheetsClient,
-  args: { name?: unknown; password?: unknown; target?: unknown; allowed?: unknown }
+  args: { name?: unknown; password?: unknown; target?: unknown; allowed?: unknown },
+  actor?: string
 ): Promise<ActionResult<{ name: string; canShare: boolean }>> {
-  const verified = await verifyAdmin(client, args, '管理者のみ権限を付与できます');
+  const verified = await verifyAdmin(client, args, '管理者のみ権限を付与できます', actor);
   if ('error' in verified) {
     return verified.error;
   }

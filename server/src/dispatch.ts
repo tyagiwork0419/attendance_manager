@@ -4,7 +4,7 @@ import { createDriveClient, type DriveClient } from './google/drive.js';
 import { createCalendarClient, type CalendarClient } from './google/calendar.js';
 import { USERS_SPREADSHEET_ID, getSessionSecret } from './config.js';
 import { resolveDevice } from './devices.js';
-import { verifySessionToken } from './crypto.js';
+import { sha256Hex, verifySessionToken } from './crypto.js';
 import { listUserNames } from './users.js';
 import { loadSettings } from './settings.js';
 import { listYears } from './attendance.js';
@@ -15,6 +15,7 @@ import { updateDeviceOwner } from './actions/updateDeviceOwner.js';
 import { getAdminSettings, updateSettingsAction } from './actions/adminSettings.js';
 import { getInviteCredentials } from './actions/getInviteCredentials.js';
 import { getDeviceInfo } from './actions/getDeviceInfo.js';
+import { switchToSharedDevice } from './actions/switchToSharedDevice.js';
 import {
   getSharedDevicePermissions,
   setSharedDevicePermission,
@@ -33,7 +34,7 @@ import { fail, ok, type ActionResult } from './result.js';
 const PUBLIC_ACTIONS = ['getUsers', 'registerDevice', 'login'];
 
 /** 登録済み端末からのみ実行できる操作。 */
-const DEVICE_ACTIONS = ['getDeviceInfo', 'getEvents', 'selectByDate', 'insertRows', 'updateById', 'listYears', 'getSettings'];
+const DEVICE_ACTIONS = ['getDeviceInfo', 'switchToSharedDevice', 'getEvents', 'selectByDate', 'insertRows', 'updateById', 'listYears', 'getSettings'];
 
 /** 端末トークンに加えて「本人であること」まで必要な操作。 */
 const PERSONAL_ACTIONS = ['selectByName', 'selectByNameForYear'];
@@ -130,24 +131,37 @@ export async function dispatch(rawBody: string, services: DispatchServices): Pro
     if (action === 'updateDeviceOwner') {
       return await updateDeviceOwner(services.usersClient, untypedBody);
     }
+    // 管理者向けの操作は、パスワードがなくても、サーバーが決めた actor（本人確認済みの
+    // セッションの名前、なければ端末の持ち主）が管理者なら通る。actor はクライアントの
+    // 入力ではなく、検証済みのトークンと端末の登録情報だけから決める。
+    const session = verifySessionToken(String(body.token ?? ''), services.sessionSecret);
+    const actor = session ? session.name : device.user || undefined;
+
     if (action === 'getAdminSettings') {
-      return await getAdminSettings(services.usersClient, untypedBody);
+      return await getAdminSettings(services.usersClient, untypedBody, actor);
     }
     if (action === 'updateSettings') {
-      return await updateSettingsAction(services.usersClient, untypedBody);
+      return await updateSettingsAction(services.usersClient, untypedBody, actor);
     }
     if (action === 'getInviteCredentials') {
-      return await getInviteCredentials(services.usersClient, untypedBody);
+      return await getInviteCredentials(services.usersClient, untypedBody, actor);
     }
     if (action === 'getSharedDevicePermissions') {
-      return await getSharedDevicePermissions(services.usersClient, untypedBody);
+      return await getSharedDevicePermissions(services.usersClient, untypedBody, actor);
     }
     if (action === 'setSharedDevicePermission') {
-      return await setSharedDevicePermission(services.usersClient, untypedBody);
+      return await setSharedDevicePermission(services.usersClient, untypedBody, actor);
     }
 
     if (action === 'getDeviceInfo') {
       return ok(await getDeviceInfo(services.usersClient, device));
+    }
+    if (action === 'switchToSharedDevice') {
+      return await switchToSharedDevice(
+        services.usersClient,
+        device,
+        sha256Hex(String(body.deviceToken ?? ''))
+      );
     }
 
     if (isPersonalAction) {

@@ -16,9 +16,10 @@ export interface InviteCredentials {
  */
 export async function getInviteCredentials(
   client: SheetsClient,
-  args: { name?: unknown; password?: unknown; target?: unknown }
+  args: { name?: unknown; password?: unknown; target?: unknown },
+  actor?: string
 ): Promise<ActionResult<InviteCredentials>> {
-  const verified = await verifyAdmin(client, args, '管理者のみ招待できます');
+  const verified = await verifyAdmin(client, args, '管理者のみ招待できます', actor);
   if ('error' in verified) {
     return verified.error;
   }

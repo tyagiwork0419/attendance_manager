@@ -63,6 +63,11 @@ class GasClient {
   };
 
   Future<dynamic> _send(Map<String, dynamic> payload) async {
+    // 本人確認済みのセッションがあれば添える。管理者向けの操作は、パスワードの代わりに
+    // これと端末の登録でサーバーが確認する。
+    if (_sessionToken != null && !payload.containsKey('token')) {
+      payload['token'] = _sessionToken;
+    }
     final http.Response response = await _http.post(
       Uri.parse(_webAppUrl),
       headers: _headers,
@@ -201,6 +206,16 @@ class GasClient {
     }
   }
 
+  /// この端末を共有端末にする。パスワードは要らない（持ち主が権限を持つ人であることが
+  /// 確認になる）。個人の端末に戻すときは [updateDeviceOwner] でパスワードが要る。
+  Future<void> switchToSharedDevice() async {
+    await _send({
+      'action': 'switchToSharedDevice',
+      'deviceToken': _device.token,
+    });
+    _device.save(_device.token!, null);
+  }
+
   /// この端末の持ち主（共有端末なら空）と、その人が管理者かどうか。
   ///
   /// 「設定」メニューを出すかの表示にだけ使う。権限の判定はサーバーが行う。
@@ -212,18 +227,13 @@ class GasClient {
     return result as Map<String, dynamic>;
   }
 
-  /// 管理者設定画面を開く。管理者(role=admin)のパスワードでのみ通る。
+  /// 管理者設定画面を開く。管理者でなければ [GasException] を投げる
+  /// （`admin_required` / 本人確認が要るときは `unauthorized`）。
   ///
-  /// パスワードが違う場合や管理者でない場合は [GasException] を投げる
-  /// （`invalid_credentials` / `admin_required`）。
-  Future<Map<String, dynamic>> getAdminSettings(
-    String name,
-    String password,
-  ) async {
+  /// パスワードは送らない。サーバーが、端末の持ち主かログイン済みのセッションで確認する。
+  Future<Map<String, dynamic>> getAdminSettings() async {
     final dynamic result = await _send({
       'action': 'getAdminSettings',
-      'name': name,
-      'password': password,
       'deviceToken': _device.token,
     });
     return result as Map<String, dynamic>;
@@ -231,16 +241,10 @@ class GasClient {
 
   /// 招待文に入れる、対象ユーザーの名前と今のパスワードを取得する。
   ///
-  /// 管理者(role=admin)のパスワードでのみ通る。サーバー側では何も書き換えない。
-  Future<Map<String, dynamic>> getInviteCredentials(
-    String name,
-    String password,
-    String target,
-  ) async {
+  /// 管理者のみ（パスワードは送らない）。サーバー側では何も書き換えない。
+  Future<Map<String, dynamic>> getInviteCredentials(String target) async {
     final dynamic result = await _send({
       'action': 'getInviteCredentials',
-      'name': name,
-      'password': password,
       'target': target,
       'deviceToken': _device.token,
     });
@@ -248,14 +252,9 @@ class GasClient {
   }
 
   /// 共有端末の権限の一覧（名前・管理者か・権限の有無）。管理者のみ。
-  Future<List<Map<String, dynamic>>> getSharedDevicePermissions(
-    String name,
-    String password,
-  ) async {
+  Future<List<Map<String, dynamic>>> getSharedDevicePermissions() async {
     final dynamic result = await _send({
       'action': 'getSharedDevicePermissions',
-      'name': name,
-      'password': password,
       'deviceToken': _device.token,
     });
     return (result as List)
@@ -265,15 +264,11 @@ class GasClient {
 
   /// ユーザーに共有端末の権限を付与・解除する。管理者のみ。
   Future<Map<String, dynamic>> setSharedDevicePermission(
-    String name,
-    String password,
     String target,
     bool allowed,
   ) async {
     final dynamic result = await _send({
       'action': 'setSharedDevicePermission',
-      'name': name,
-      'password': password,
       'target': target,
       'allowed': allowed,
       'deviceToken': _device.token,
@@ -281,16 +276,12 @@ class GasClient {
     return result as Map<String, dynamic>;
   }
 
-  /// 設定を更新する。管理者(role=admin)のパスワードでのみ通る。
+  /// 設定を更新する。管理者のみ（パスワードは送らない）。
   Future<Map<String, dynamic>> updateSettings(
-    String name,
-    String password,
     Map<String, dynamic> settings,
   ) async {
     final dynamic result = await _send({
       'action': 'updateSettings',
-      'name': name,
-      'password': password,
       'settings': settings,
       'deviceToken': _device.token,
     });

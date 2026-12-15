@@ -118,3 +118,61 @@ describe('updateSettingsAction', () => {
     expect(client.batchUpdateValues).not.toHaveBeenCalled();
   });
 });
+
+describe('admin actions without a password (actor decided by the server)', () => {
+  it('lets a server-verified admin actor read settings', async () => {
+    const result = await getAdminSettings(makeClient(USERS), {}, '八木');
+    expect(result).toEqual({ ok: true, result: SETTINGS_DEFAULTS });
+  });
+
+  it('lets a server-verified admin actor save settings', async () => {
+    const client = makeClient(USERS, [
+      ['key', 'value'],
+      ['standardWorkHoursPerDay', '8'],
+    ]);
+    const result = await updateSettingsAction(
+      client,
+      { settings: { standardWorkHoursPerDay: 7.5 } },
+      '八木'
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.result.standardWorkHoursPerDay).toBe(7.5);
+  });
+
+  it('rejects an actor who is not an admin', async () => {
+    const client = makeClient(USERS, []);
+    const result = await updateSettingsAction(
+      client,
+      { settings: { standardWorkHoursPerDay: 7.5 } },
+      '大滝'
+    );
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+    expect(client.batchUpdateValues).not.toHaveBeenCalled();
+  });
+
+  it('rejects an actor who is no longer in the users sheet', async () => {
+    const result = await getAdminSettings(makeClient(USERS), {}, '消えた人');
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+  });
+
+  it('asks for confirmation when there is neither a password nor an actor', async () => {
+    const result = await getAdminSettings(makeClient(USERS), {});
+    expect(result).toMatchObject({ ok: false, code: 'unauthorized' });
+  });
+
+  it('does not let an actor rescue a wrong password', async () => {
+    const result = await getAdminSettings(
+      makeClient(USERS),
+      { name: '八木', password: 'wrong' },
+      '八木'
+    );
+    expect(result).toMatchObject({ ok: false, code: 'invalid_credentials' });
+  });
+
+  it('ignores a name sent by the client when no password is sent', async () => {
+    // 名前だけ送っても、サーバーが決めた actor（一般ユーザー）で判定される。
+    const result = await getAdminSettings(makeClient(USERS), { name: '八木' }, '大滝');
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+  });
+});

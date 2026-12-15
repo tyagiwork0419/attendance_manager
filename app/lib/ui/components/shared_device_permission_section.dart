@@ -10,14 +10,10 @@ import '../../services/gas_client.dart';
 /// 管理者は常に権限があるので、スイッチは出さない。
 class SharedDevicePermissionSection extends StatefulWidget {
   final AttendanceService attendanceService;
-  final String adminName;
-  final String adminPassword;
 
   const SharedDevicePermissionSection({
     super.key,
     required this.attendanceService,
-    required this.adminName,
-    required this.adminPassword,
   });
 
   @override
@@ -39,8 +35,8 @@ class _SharedDevicePermissionSectionState
 
   Future<void> _load() async {
     try {
-      final List<Map<String, dynamic>> result = await widget.attendanceService
-          .getSharedDevicePermissions(widget.adminName, widget.adminPassword);
+      final List<Map<String, dynamic>> result =
+          await widget.attendanceService.getSharedDevicePermissions();
       if (!mounted) {
         return;
       }
@@ -71,8 +67,7 @@ class _SharedDevicePermissionSectionState
     });
 
     try {
-      await widget.attendanceService.setSharedDevicePermission(
-          widget.adminName, widget.adminPassword, name, allowed);
+      await widget.attendanceService.setSharedDevicePermission(name, allowed);
       if (!mounted) {
         return;
       }

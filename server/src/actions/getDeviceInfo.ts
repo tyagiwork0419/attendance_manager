@@ -1,12 +1,14 @@
 import type { ResolvedDevice } from '../devices.js';
 import type { SheetsClient } from '../google/sheets.js';
-import { isAdmin, loadUserRecord } from '../users.js';
+import { canUseSharedDevice, isAdmin, loadUserRecord } from '../users.js';
 
 export interface DeviceInfo {
   /** 端末の持ち主。共有端末なら空文字。 */
   user: string;
   /** 持ち主が管理者か。共有端末や、シートから消えた持ち主は false。 */
   isAdmin: boolean;
+  /** 共有端末として登録・切り替えできるか（管理者か、権限を付与された人）。 */
+  canShare: boolean;
 }
 
 /**
@@ -20,8 +22,8 @@ export async function getDeviceInfo(
   device: ResolvedDevice
 ): Promise<DeviceInfo> {
   if (!device.user) {
-    return { user: '', isAdmin: false };
+    return { user: '', isAdmin: false, canShare: false };
   }
   const record = await loadUserRecord(client, device.user);
-  return { user: device.user, isAdmin: isAdmin(record) };
+  return { user: device.user, isAdmin: isAdmin(record), canShare: canUseSharedDevice(record) };
 }

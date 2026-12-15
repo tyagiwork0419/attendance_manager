@@ -13,14 +13,10 @@ import '../../services/gas_client.dart';
 /// サーバーは何も書き換えず、対象者の今のパスワードを返すだけ。
 class InviteSection extends StatefulWidget {
   final AttendanceService attendanceService;
-  final String adminName;
-  final String adminPassword;
 
   const InviteSection({
     super.key,
     required this.attendanceService,
-    required this.adminName,
-    required this.adminPassword,
   });
 
   @override
@@ -70,11 +66,7 @@ class _InviteSectionState extends State<InviteSection> {
 
     try {
       final Map<String, dynamic> credentials =
-          await widget.attendanceService.getInviteCredentials(
-        widget.adminName,
-        widget.adminPassword,
-        target,
-      );
+          await widget.attendanceService.getInviteCredentials(target);
       if (!mounted) {
         return;
       }

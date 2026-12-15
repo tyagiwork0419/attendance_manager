@@ -9,20 +9,15 @@ import '../components/shared_device_permission_section.dart';
 
 /// 管理者設定画面。
 ///
-/// AdminLoginDialog での本人確認を経て開く。保存のたびに同じ管理者の
-/// パスワードを送る（サーバー側がその場で isAdmin_ を確認するため、
-/// セッションのようなものは持たない）。
+/// 管理者でなければ開けない（開くときにサーバーが確認する）。パスワードは送らず、
+/// 保存のたびに、サーバーが端末の持ち主かログイン済みのセッションで管理者かを確認する。
 class SettingsPage extends StatefulWidget {
   final AttendanceService attendanceService;
-  final String adminName;
-  final String adminPassword;
   final Map<String, dynamic> initialSettings;
 
   const SettingsPage({
     super.key,
     required this.attendanceService,
-    required this.adminName,
-    required this.adminPassword,
     required this.initialSettings,
   });
 
@@ -146,11 +141,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
     try {
       final Map<String, dynamic> saved =
-          await widget.attendanceService.updateSettings(
-        widget.adminName,
-        widget.adminPassword,
-        settings,
-      );
+          await widget.attendanceService.updateSettings(settings);
 
       if (!mounted) {
         return;
@@ -309,13 +300,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       helperText: '付与からこの年数で失効（未実装: 現在は設定値の保存のみ）'),
                   SharedDevicePermissionSection(
                     attendanceService: widget.attendanceService,
-                    adminName: widget.adminName,
-                    adminPassword: widget.adminPassword,
                   ),
                   InviteSection(
                     attendanceService: widget.attendanceService,
-                    adminName: widget.adminName,
-                    adminPassword: widget.adminPassword,
                   ),
                   Padding(
                     padding: const EdgeInsets.only(top: 20),

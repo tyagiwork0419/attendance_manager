@@ -91,20 +91,20 @@ void main() {
     expect(f.service.standardWorkHoursPerDay, 7.5);
   });
 
-  test('招待情報の取得は管理者の認証情報と対象者名を送る', () async {
+  test('招待情報の取得は対象者名だけを送り、管理者のパスワードは送らない', () async {
     final _Fixture f =
         _Fixture((_) => {'user': '大滝', 'password': '222222'});
 
     final Map<String, dynamic> result =
-        await f.service.getInviteCredentials('八木', '111111', '大滝');
+        await f.service.getInviteCredentials('大滝');
 
     expect(result['user'], '大滝');
     expect(result['password'], '222222');
     expect(f.sent.single['action'], 'getInviteCredentials');
-    expect(f.sent.single['name'], '八木');
-    expect(f.sent.single['password'], '111111');
     expect(f.sent.single['target'], '大滝');
     expect(f.sent.single['deviceToken'], 'device-token');
+    expect(f.sent.single.containsKey('password'), false);
+    expect(f.sent.single.containsKey('name'), false);
   });
 
   test('共有端末の権限の一覧は管理者の認証情報を送る', () async {
@@ -114,27 +114,73 @@ void main() {
         ]);
 
     final List<Map<String, dynamic>> result =
-        await f.service.getSharedDevicePermissions('八木', '111111');
+        await f.service.getSharedDevicePermissions();
 
     expect(result.length, 2);
     expect(result[1]['name'], '大滝');
     expect(result[1]['canShare'], true);
     expect(f.sent.single['action'], 'getSharedDevicePermissions');
-    expect(f.sent.single['name'], '八木');
-    expect(f.sent.single['password'], '111111');
     expect(f.sent.single['deviceToken'], 'device-token');
+    expect(f.sent.single.containsKey('password'), false);
   });
 
   test('共有端末の権限の付与は対象者と allowed を送る', () async {
     final _Fixture f =
         _Fixture((_) => {'name': '大滝', 'canShare': true});
 
-    await f.service.setSharedDevicePermission('八木', '111111', '大滝', true);
+    await f.service.setSharedDevicePermission('大滝', true);
 
     expect(f.sent.single['action'], 'setSharedDevicePermission');
     expect(f.sent.single['target'], '大滝');
     expect(f.sent.single['allowed'], true);
-    expect(f.sent.single['name'], '八木');
+    expect(f.sent.single.containsKey('password'), false);
+  });
+
+  test('設定の取得と保存は、管理者のパスワードを送らない', () async {
+    final _Fixture f =
+        _Fixture((_) => {'standardWorkHoursPerDay': 7.5});
+
+    final Map<String, dynamic> loaded = await f.service.getAdminSettings();
+    final Map<String, dynamic> saved = await f.service
+        .updateSettings({'standardWorkHoursPerDay': 7.5});
+
+    expect(loaded['standardWorkHoursPerDay'], 7.5);
+    expect(saved['standardWorkHoursPerDay'], 7.5);
+    expect(f.sent[0]['action'], 'getAdminSettings');
+    expect(f.sent[1]['action'], 'updateSettings');
+    expect(f.sent[1]['settings'], {'standardWorkHoursPerDay': 7.5});
+    for (final Map<String, dynamic> request in f.sent) {
+      expect(request.containsKey('password'), false);
+      expect(request.containsKey('name'), false);
+    }
+  });
+
+  test('ログインしたあとの管理者向けの呼び出しには、セッションを添える', () async {
+    final _Fixture f = _Fixture((Map<String, dynamic> request) {
+      if (request['action'] == 'login') {
+        return {'token': 'session-token', 'name': '八木', 'isAdmin': true};
+      }
+      return {'standardWorkHoursPerDay': 8};
+    });
+
+    await f.service.getAdminSettings();
+    expect(f.sent.last.containsKey('token'), false);
+
+    await f.service.login('八木', '111111');
+    await f.service.getAdminSettings();
+    expect(f.sent.last['token'], 'session-token');
+  });
+
+  test('共有端末にすると、端末の名義が共有（なし）になる', () async {
+    final _Fixture f = _Fixture((_) => {'user': '', 'shared': true});
+    expect(f.service.deviceUser, '山田');
+
+    await f.service.switchToSharedDevice();
+
+    expect(f.sent.single['action'], 'switchToSharedDevice');
+    expect(f.sent.single['deviceToken'], 'device-token');
+    expect(f.service.deviceUser, isNull);
+    expect(f.service.isDeviceRegistered, true);
   });
 
   test('ログインに成功すると、サーバーが返した管理者かどうかを覚え、解除すると戻す', () async {
@@ -156,12 +202,14 @@ void main() {
   });
 
   test('端末の持ち主と管理者かどうかは、端末トークンだけで取得できる', () async {
-    final _Fixture f = _Fixture((_) => {'user': '八木', 'isAdmin': true});
+    final _Fixture f = _Fixture(
+        (_) => {'user': '八木', 'isAdmin': true, 'canShare': true});
 
     final Map<String, dynamic> info = await f.service.getDeviceInfo();
 
     expect(info['user'], '八木');
     expect(info['isAdmin'], true);
+    expect(info['canShare'], true);
     expect(f.sent.single['action'], 'getDeviceInfo');
     expect(f.sent.single['deviceToken'], 'device-token');
   });

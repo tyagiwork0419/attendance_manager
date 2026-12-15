@@ -249,54 +249,44 @@ class AttendanceService {
   }
 
   /// 管理者設定画面を開く。管理者でなければ [GasException] を投げる。
-  Future<Map<String, dynamic>> getAdminSettings(
-    String name,
-    String password,
-  ) {
-    return _gasClient.getAdminSettings(name, password);
+  Future<Map<String, dynamic>> getAdminSettings() {
+    return _gasClient.getAdminSettings();
   }
 
   /// 招待文用に、対象ユーザーの名前と今のパスワードを取得する。
   /// 管理者でなければ [GasException] を投げる。
-  Future<Map<String, dynamic>> getInviteCredentials(
-    String name,
-    String password,
-    String target,
-  ) {
-    return _gasClient.getInviteCredentials(name, password, target);
+  Future<Map<String, dynamic>> getInviteCredentials(String target) {
+    return _gasClient.getInviteCredentials(target);
   }
 
   /// 共有端末の権限の一覧。管理者でなければ [GasException] を投げる。
-  Future<List<Map<String, dynamic>>> getSharedDevicePermissions(
-    String name,
-    String password,
-  ) {
-    return _gasClient.getSharedDevicePermissions(name, password);
+  Future<List<Map<String, dynamic>>> getSharedDevicePermissions() {
+    return _gasClient.getSharedDevicePermissions();
   }
 
   /// 共有端末の権限を付与・解除する。管理者でなければ [GasException] を投げる。
   Future<Map<String, dynamic>> setSharedDevicePermission(
-    String name,
-    String password,
     String target,
     bool allowed,
   ) {
-    return _gasClient.setSharedDevicePermission(name, password, target, allowed);
+    return _gasClient.setSharedDevicePermission(target, allowed);
   }
 
   /// 設定を保存する。管理者でなければ [GasException] を投げる。
   Future<Map<String, dynamic>> updateSettings(
-    String name,
-    String password,
     Map<String, dynamic> settings,
   ) async {
-    final Map<String, dynamic> saved =
-        await _gasClient.updateSettings(name, password, settings);
+    final Map<String, dynamic> saved = await _gasClient.updateSettings(settings);
     final dynamic hours = saved['standardWorkHoursPerDay'];
     if (hours is num) {
       _standardWorkHoursPerDay = hours.toDouble();
     }
     return saved;
+  }
+
+  /// この端末を共有端末にする。持ち主に権限がなければ [GasException] を投げる。
+  Future<void> switchToSharedDevice() {
+    return _gasClient.switchToSharedDevice();
   }
 
   MonthlyTimecard createMonthlyTimecard(
