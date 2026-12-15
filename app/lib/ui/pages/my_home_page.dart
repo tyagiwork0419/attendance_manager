@@ -77,15 +77,24 @@ class _MyHomePageState extends State<MyHomePage> {
 
   int _choiceIndex = 0;
 
-  /// 共有端末でメニューからログインした人。画面上の状態だけで、保存しない。
+  /// メニューからログインした人。画面上の状態だけで、保存しない。
   /// ログインしている間は、その人の自分の画面になる。
   String? _loggedInName;
+
+  /// 個人端末でメニューからログアウトしたか。画面上の状態だけで、保存しない。
+  /// ログアウトすると、端末の登録はそのまま、画面だけ共有端末と同じ動きになる。
+  bool _loggedOut = false;
+
+  /// いま持ち主として扱う人。個人端末でログアウト中、共有端末では null。
+  String? get _activeDeviceUser =>
+      _loggedOut ? null : _attendanceService.deviceUser;
 
   /// 自分の画面の対象者。全員の画面なら null。
   String? get _viewName => personalViewName(
       deviceUser: _attendanceService.deviceUser,
       loggedInName: _loggedInName,
-      fixedName: widget.fixedName);
+      fixedName: widget.fixedName,
+      loggedOut: _loggedOut);
 
   /// 表に出すデータ。自分の画面では自分の分だけに絞る。
   List<AttendData> get _visibleData => filterByName(_dataList, _viewName);
@@ -98,7 +107,7 @@ class _MyHomePageState extends State<MyHomePage> {
     if (widget.fixedName != null) {
       return widget.fixedName!;
     }
-    final String? deviceUser = _attendanceService.deviceUser;
+    final String? deviceUser = _activeDeviceUser;
     if (deviceUser != null) {
       return deviceUser;
     }
@@ -393,11 +402,13 @@ class _MyHomePageState extends State<MyHomePage> {
     });
   }
 
-  /// ログインを終えて全員の画面に戻る。本人確認のセッションも破棄する。
+  /// ログアウトして全員の画面にする。本人確認のセッションも破棄する。
+  /// 個人端末でも同じ。端末の登録は変えず、開き直すと持ち主の画面に戻る。
   void _logout() {
     _attendanceService.logout();
     setState(() {
       _loggedInName = null;
+      _loggedOut = true;
     });
   }
 
@@ -669,10 +680,11 @@ class _MyHomePageState extends State<MyHomePage> {
                 title: widget.title,
                 version: Constants.version,
                 onMenuSelected: _onMenuSelected,
-                loginLabel: _isPersonalDevice || widget.fixedName != null
+                loginLabel: widget.fixedName != null
                     ? null
-                    : (_loggedInName == null ? 'ログイン' : 'ログアウト'),
-                loggedIn: _loggedInName != null)
+                    : (_viewName == null ? 'ログイン' : 'ログアウト'),
+                loggedIn: _viewName != null,
+                showDeviceSettings: !_isPersonalDevice)
             .appBar(context),
         body: SingleChildScrollView(
             child: Padding(
@@ -720,7 +732,7 @@ class _MyHomePageState extends State<MyHomePage> {
                   onDeviceRevoked: widget.onDeviceRevoked),
             // 個人名義の端末、またはタイムカードから開いて打刻対象が
             // 固定されている場合は、選択ボタンは不要。
-            if (!_isPersonalDevice &&
+            if (_activeDeviceUser == null &&
                 widget.fixedName == null &&
                 _loggedInName == null)
               Padding(padding: Constants.allPadding, child: _nameButtons())

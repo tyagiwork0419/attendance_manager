@@ -23,12 +23,16 @@ class MyAppBar {
   final String? loginLabel;
   final bool loggedIn;
 
+  /// 「端末の設定」を出すか。個人端末では出さない。
+  final bool showDeviceSettings;
+
   const MyAppBar(
       {required this.title,
       this.version,
       this.onMenuSelected,
       this.loginLabel,
-      this.loggedIn = false});
+      this.loggedIn = false,
+      this.showDeviceSettings = true});
 
   AppBar appBar(BuildContext context) {
     return AppBar(
@@ -56,10 +60,11 @@ class MyAppBar {
                 value: AppBarMenu.changePassword,
                 child: Text('パスワードの変更'),
               ),
-              const PopupMenuItem(
-                value: AppBarMenu.deviceSettings,
-                child: Text('端末の設定'),
-              ),
+              if (showDeviceSettings)
+                const PopupMenuItem(
+                  value: AppBarMenu.deviceSettings,
+                  child: Text('端末の設定'),
+                ),
               const PopupMenuItem(
                 value: AppBarMenu.settings,
                 child: Text('設定'),

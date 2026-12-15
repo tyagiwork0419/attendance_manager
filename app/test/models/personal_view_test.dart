@@ -20,6 +20,17 @@ void main() {
       expect(personalViewName(deviceUser: '山田', loggedInName: '佐藤'), '山田');
     });
 
+    test('個人端末でログアウトすると全員の画面になる', () {
+      expect(personalViewName(deviceUser: '山田', loggedOut: true), isNull);
+    });
+
+    test('個人端末でログアウトしたあと別の人がログインすると、その人の画面', () {
+      expect(
+          personalViewName(
+              deviceUser: '山田', loggedOut: true, loggedInName: '佐藤'),
+          '佐藤');
+    });
+
     test('名前固定の画面（タイムカードから開く）は対象外', () {
       expect(personalViewName(deviceUser: '山田', fixedName: '佐藤'), isNull);
       expect(personalViewName(loggedInName: '佐藤', fixedName: '佐藤'), isNull);
