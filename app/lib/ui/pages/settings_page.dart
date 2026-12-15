@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../application/constants.dart';
 import '../../services/attendance_service.dart';
 import '../../services/gas_client.dart';
+import '../components/invite_section.dart';
 import '../components/my_app_bar.dart';
 
 /// 管理者設定画面。
@@ -305,6 +306,11 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   _numberField('失効までの年数', _expirationYearsController,
                       helperText: '付与からこの年数で失効（未実装: 現在は設定値の保存のみ）'),
+                  InviteSection(
+                    attendanceService: widget.attendanceService,
+                    adminName: widget.adminName,
+                    adminPassword: widget.adminPassword,
+                  ),
                   Padding(
                     padding: const EdgeInsets.only(top: 20),
                     child: SizedBox(

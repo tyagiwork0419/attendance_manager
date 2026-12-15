@@ -13,6 +13,7 @@ import { changePassword } from './actions/changePassword.js';
 import { registerDevice } from './actions/registerDevice.js';
 import { updateDeviceOwner } from './actions/updateDeviceOwner.js';
 import { getAdminSettings, updateSettingsAction } from './actions/adminSettings.js';
+import { getInviteCredentials } from './actions/getInviteCredentials.js';
 import { getEventsAction } from './actions/getEvents.js';
 import {
   insertRowsAction,
@@ -33,7 +34,7 @@ const DEVICE_ACTIONS = ['getEvents', 'selectByDate', 'insertRows', 'updateById',
 const PERSONAL_ACTIONS = ['selectByName', 'selectByNameForYear'];
 
 /** 端末トークンに加えて、現在のパスワードによる本人確認を行う操作。 */
-const ACCOUNT_ACTIONS = ['changePassword', 'updateDeviceOwner', 'getAdminSettings', 'updateSettings'];
+const ACCOUNT_ACTIONS = ['changePassword', 'updateDeviceOwner', 'getAdminSettings', 'updateSettings', 'getInviteCredentials'];
 
 export interface DispatchServices {
   usersClient: SheetsClient;
@@ -129,6 +130,9 @@ export async function dispatch(rawBody: string, services: DispatchServices): Pro
     }
     if (action === 'updateSettings') {
       return await updateSettingsAction(services.usersClient, untypedBody);
+    }
+    if (action === 'getInviteCredentials') {
+      return await getInviteCredentials(services.usersClient, untypedBody);
     }
 
     if (isPersonalAction) {

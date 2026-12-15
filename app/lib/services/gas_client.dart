@@ -210,6 +210,24 @@ class GasClient {
     return result as Map<String, dynamic>;
   }
 
+  /// 招待文に入れる、対象ユーザーの名前と今のパスワードを取得する。
+  ///
+  /// 管理者(role=admin)のパスワードでのみ通る。サーバー側では何も書き換えない。
+  Future<Map<String, dynamic>> getInviteCredentials(
+    String name,
+    String password,
+    String target,
+  ) async {
+    final dynamic result = await _send({
+      'action': 'getInviteCredentials',
+      'name': name,
+      'password': password,
+      'target': target,
+      'deviceToken': _device.token,
+    });
+    return result as Map<String, dynamic>;
+  }
+
   /// 設定を更新する。管理者(role=admin)のパスワードでのみ通る。
   Future<Map<String, dynamic>> updateSettings(
     String name,

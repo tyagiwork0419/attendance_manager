@@ -5,7 +5,7 @@ import { loadSettings, saveSettings, validateSettings, type Settings } from '../
 import { isAdmin, loadUserRecord, type UserRecord } from '../users.js';
 
 /** 名前・パスワードを確認し、管理者であることまで確かめる。 */
-async function verifyAdmin(
+export async function verifyAdmin(
   client: SheetsClient,
   args: { name?: unknown; password?: unknown },
   adminRequiredMessage: string

@@ -248,6 +248,16 @@ class AttendanceService {
     return _gasClient.getAdminSettings(name, password);
   }
 
+  /// 招待文用に、対象ユーザーの名前と今のパスワードを取得する。
+  /// 管理者でなければ [GasException] を投げる。
+  Future<Map<String, dynamic>> getInviteCredentials(
+    String name,
+    String password,
+    String target,
+  ) {
+    return _gasClient.getInviteCredentials(name, password, target);
+  }
+
   /// 設定を保存する。管理者でなければ [GasException] を投げる。
   Future<Map<String, dynamic>> updateSettings(
     String name,

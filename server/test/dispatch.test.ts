@@ -288,6 +288,51 @@ describe('dispatch: account actions', () => {
       code: 'admin_required',
     });
   });
+  it('getInviteCredentials requires a registered device token', async () => {
+    const result = await dispatch(
+      JSON.stringify({
+        action: 'getInviteCredentials',
+        deviceToken: 'not-registered',
+        name: '八木',
+        password: '111111',
+        target: '大滝',
+      }),
+      makeServices()
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: 'この端末は登録されていません',
+      code: 'device_unauthorized',
+    });
+  });
+
+  it('routes getInviteCredentials to the admin-gated handler', async () => {
+    const result = await dispatch(
+      JSON.stringify({
+        action: 'getInviteCredentials',
+        deviceToken: token,
+        name: '八木',
+        password: '111111',
+        target: '大滝',
+      }),
+      servicesWithDevice()
+    );
+    expect(result).toEqual({ ok: true, result: { user: '大滝', password: '222222' } });
+  });
+
+  it('refuses getInviteCredentials from a non-admin', async () => {
+    const result = await dispatch(
+      JSON.stringify({
+        action: 'getInviteCredentials',
+        deviceToken: token,
+        name: '大滝',
+        password: '222222',
+        target: '八木',
+      }),
+      servicesWithDevice()
+    );
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+  });
 });
 
 describe('dispatch: unexpected errors', () => {

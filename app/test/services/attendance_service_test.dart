@@ -91,6 +91,22 @@ void main() {
     expect(f.service.standardWorkHoursPerDay, 7.5);
   });
 
+  test('招待情報の取得は管理者の認証情報と対象者名を送る', () async {
+    final _Fixture f =
+        _Fixture((_) => {'user': '大滝', 'password': '222222'});
+
+    final Map<String, dynamic> result =
+        await f.service.getInviteCredentials('八木', '111111', '大滝');
+
+    expect(result['user'], '大滝');
+    expect(result['password'], '222222');
+    expect(f.sent.single['action'], 'getInviteCredentials');
+    expect(f.sent.single['name'], '八木');
+    expect(f.sent.single['password'], '111111');
+    expect(f.sent.single['target'], '大滝');
+    expect(f.sent.single['deviceToken'], 'device-token');
+  });
+
   test('登録解除された端末のエラーでは端末登録を破棄する', () async {
     final http.Client client = MockClient((_) async => _json({
           'ok': false,
