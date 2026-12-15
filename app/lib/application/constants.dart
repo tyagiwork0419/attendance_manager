@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class Constants {
   //const Constants();
 
-  static const String version = '0.0.54';
+  static const String version = '0.0.55';
 
   /// バックエンドのエンドポイント（Vercel Functions。旧GAS Web アプリから移行済み）。
   ///

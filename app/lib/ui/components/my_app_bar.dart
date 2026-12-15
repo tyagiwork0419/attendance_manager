@@ -3,7 +3,14 @@ import 'package:flutter/material.dart';
 import '../../application/constants.dart';
 
 /// AppBar のメニュー項目。
-enum AppBarMenu { switchView, changePassword, deviceSettings, settings }
+enum AppBarMenu {
+  switchView,
+  login,
+  logout,
+  changePassword,
+  deviceSettings,
+  settings
+}
 
 class MyAppBar {
   final String title;
@@ -15,11 +22,18 @@ class MyAppBar {
   /// 表示切り替えの項目名。null なら項目自体を出さない（共有端末など）。
   final String? switchViewLabel;
 
+  /// 共有端末のログイン項目の名前。null なら項目自体を出さない（個人端末など）。
+  /// [loggedIn] が true のときは、押すとログアウトになる。
+  final String? loginLabel;
+  final bool loggedIn;
+
   const MyAppBar(
       {required this.title,
       this.version,
       this.onMenuSelected,
-      this.switchViewLabel});
+      this.switchViewLabel,
+      this.loginLabel,
+      this.loggedIn = false});
 
   AppBar appBar(BuildContext context) {
     return AppBar(
@@ -42,6 +56,11 @@ class MyAppBar {
                 PopupMenuItem(
                   value: AppBarMenu.switchView,
                   child: Text(switchViewLabel!),
+                ),
+              if (loginLabel != null)
+                PopupMenuItem(
+                  value: loggedIn ? AppBarMenu.logout : AppBarMenu.login,
+                  child: Text(loginLabel!),
                 ),
               const PopupMenuItem(
                 value: AppBarMenu.changePassword,

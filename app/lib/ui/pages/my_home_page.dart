@@ -7,6 +7,7 @@ import 'package:flutter_expandable_table/flutter_expandable_table.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/attend_data.dart';
+import '../../models/personal_view.dart';
 import '../../services/attendance_service.dart';
 import '../../services/gas_client.dart';
 import '../../services/splash.dart';
@@ -16,6 +17,7 @@ import '../components/data_table_view.dart';
 import '../components/dialogs/admin_login_dialog.dart';
 import '../components/dialogs/change_password_dialog.dart';
 import '../components/dialogs/delete_dialog.dart';
+import '../components/dialogs/login_dialog.dart';
 import '../components/dialogs/device_settings_dialog.dart';
 import '../components/dialogs/error_dialog.dart';
 import '../components/my_app_bar.dart';
@@ -75,20 +77,22 @@ class _MyHomePageState extends State<MyHomePage> {
 
   int _choiceIndex = 0;
 
-  /// 自分の分だけを表示する画面かどうか。個人名義の端末では既定でこちら。
+  /// 個人名義の端末で、自分の分だけを表示しているか。既定はこちら。
   /// メニューから全員の画面（従来の画面）に切り替えられる。
-  late bool _personalView;
+  late bool _showOwnView;
 
-  /// 自分の画面を使える端末か。タイムカードから開いた画面（名前固定）は対象外。
-  bool get _canUsePersonalView =>
-      _isPersonalDevice && widget.fixedName == null;
+  /// 共有端末でメニューからログインした人。画面上の状態だけで、保存しない。
+  /// ログインしている間は、その人の自分の画面になる。
+  String? _loggedInName;
+
+  /// 自分の画面の対象者。全員の画面なら null。
+  String? get _viewName => personalViewName(
+      deviceUser: _showOwnView ? _attendanceService.deviceUser : null,
+      loggedInName: _loggedInName,
+      fixedName: widget.fixedName);
 
   /// 表に出すデータ。自分の画面では自分の分だけに絞る。
-  List<AttendData> get _visibleData => _personalView
-      ? _dataList
-          .where((AttendData d) => d.name == _attendanceService.deviceUser)
-          .toList()
-      : _dataList;
+  List<AttendData> get _visibleData => filterByName(_dataList, _viewName);
 
   /// この端末が個人名義かどうか。個人名義なら打刻対象はその人に固定され、
   /// 名前選択ボタンは表示しない（共有端末でのみ選ばせる）。
@@ -101,6 +105,9 @@ class _MyHomePageState extends State<MyHomePage> {
     final String? deviceUser = _attendanceService.deviceUser;
     if (deviceUser != null) {
       return deviceUser;
+    }
+    if (_loggedInName != null) {
+      return _loggedInName!;
     }
     if (_choiceIndex >= _userNames.length) {
       return '';
@@ -122,7 +129,8 @@ class _MyHomePageState extends State<MyHomePage> {
     _clockDate = now;
     _selectedDate = widget.initialDate ?? now;
     _isLoading = false;
-    _personalView = _canUsePersonalView;
+    _showOwnView = canToggleOwnView(
+        deviceUser: _attendanceService.deviceUser, fixedName: widget.fixedName);
 
     Timer.periodic(Constants.wait100Milliseconds, (Timer timer) {
       DateTime now = DateTime.now();
@@ -350,8 +358,14 @@ class _MyHomePageState extends State<MyHomePage> {
     switch (item) {
       case AppBarMenu.switchView:
         setState(() {
-          _personalView = !_personalView;
+          _showOwnView = !_showOwnView;
         });
+        break;
+      case AppBarMenu.login:
+        await _login();
+        break;
+      case AppBarMenu.logout:
+        _logout();
         break;
       case AppBarMenu.changePassword:
         await _changePassword();
@@ -363,6 +377,39 @@ class _MyHomePageState extends State<MyHomePage> {
         await _openSettings();
         break;
     }
+  }
+
+  /// 共有端末で、選択中の名前としてログインし、その人の自分の画面にする。
+  Future<void> _login() async {
+    final String name = _chooseName;
+    if (name.isEmpty) {
+      return;
+    }
+
+    final bool? ok = await showDialog<bool>(
+        context: context,
+        builder: (_) {
+          return LoginDialog(
+            selectedName: name,
+            attendanceService: _attendanceService,
+          );
+        });
+
+    if (ok != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _loggedInName = name;
+    });
+  }
+
+  /// ログインを終えて全員の画面に戻る。本人確認のセッションも破棄する。
+  void _logout() {
+    _attendanceService.logout();
+    setState(() {
+      _loggedInName = null;
+    });
   }
 
   /// 管理者設定画面を開く。管理者のパスワードで確認できた場合のみ遷移する。
@@ -633,9 +680,15 @@ class _MyHomePageState extends State<MyHomePage> {
                 title: widget.title,
                 version: Constants.version,
                 onMenuSelected: _onMenuSelected,
-                switchViewLabel: !_canUsePersonalView
+                switchViewLabel: !canToggleOwnView(
+                        deviceUser: _attendanceService.deviceUser,
+                        fixedName: widget.fixedName)
                     ? null
-                    : (_personalView ? '全員の画面に切り替え' : '自分の画面に切り替え'))
+                    : (_showOwnView ? '全員の画面に切り替え' : '自分の画面に切り替え'),
+                loginLabel: _isPersonalDevice || widget.fixedName != null
+                    ? null
+                    : (_loggedInName == null ? 'ログイン' : 'ログアウト'),
+                loggedIn: _loggedInName != null)
             .appBar(context),
         body: SingleChildScrollView(
             child: Padding(
@@ -674,7 +727,7 @@ class _MyHomePageState extends State<MyHomePage> {
                             isLoading: _isLoading)))),
             //_buttons(),
             // 名前一覧の取得前は打刻対象が確定しないため操作ボタンを出さない。
-            if (_userNames.isNotEmpty || _personalView)
+            if (_userNames.isNotEmpty || _viewName != null)
               CommandButtons(_attendanceService, _chooseName, dateTime,
                   dataList: _dataList,
                   onPickDate: _onPickDate,
@@ -683,7 +736,9 @@ class _MyHomePageState extends State<MyHomePage> {
                   onDeviceRevoked: widget.onDeviceRevoked),
             // 個人名義の端末、またはタイムカードから開いて打刻対象が
             // 固定されている場合は、選択ボタンは不要。
-            if (!_isPersonalDevice && widget.fixedName == null)
+            if (!_isPersonalDevice &&
+                widget.fixedName == null &&
+                _loggedInName == null)
               Padding(padding: Constants.allPadding, child: _nameButtons())
           ])),
         )));
