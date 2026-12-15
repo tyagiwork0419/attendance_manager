@@ -17,7 +17,7 @@ import '../components/data_table_view.dart';
 import '../components/dialogs/change_password_dialog.dart';
 import '../components/dialogs/delete_dialog.dart';
 import '../components/dialogs/login_dialog.dart';
-import '../components/dialogs/device_settings_dialog.dart';
+import '../components/dialogs/personal_device_dialog.dart';
 import '../components/dialogs/error_dialog.dart';
 import '../components/my_app_bar.dart';
 import 'settings_page.dart';
@@ -397,8 +397,8 @@ class _MyHomePageState extends State<MyHomePage> {
       case AppBarMenu.changePassword:
         await _changePassword();
         break;
-      case AppBarMenu.deviceSettings:
-        await _openDeviceSettings();
+      case AppBarMenu.switchToPersonal:
+        await _switchToPersonal();
         break;
       case AppBarMenu.switchToShared:
         await _switchToShared();
@@ -474,7 +474,7 @@ class _MyHomePageState extends State<MyHomePage> {
   }
 
   /// この端末を共有端末にする。パスワードは求めない（持ち主に権限があることが確認）。
-  /// 個人の端末に戻すには、共有端末の「端末の設定」でパスワードが要る。
+  /// 個人の端末に戻すには、共有端末の「個人端末にする」でパスワードが要る。
   Future<void> _switchToShared() async {
     final bool? confirmed = await showDialog<bool>(
         context: context,
@@ -527,14 +527,18 @@ class _MyHomePageState extends State<MyHomePage> {
     );
   }
 
-  Future<void> _openDeviceSettings() async {
+  /// 共有端末を、名前とパスワードで確認した人の個人端末に戻す。
+  Future<void> _switchToPersonal() async {
+    if (_userNames.isEmpty) {
+      return;
+    }
+
     final bool? changed = await showDialog<bool>(
         context: context,
         builder: (_) {
-          return DeviceSettingsDialog(
+          return PersonalDeviceDialog(
             attendanceService: _attendanceService,
             userNames: _userNames,
-            currentUser: _attendanceService.deviceUser,
           );
         });
 
@@ -542,14 +546,17 @@ class _MyHomePageState extends State<MyHomePage> {
       return;
     }
 
-    // 名義の表示が変わるので描き直す。
-    setState(() {});
+    // 名義が変わるので、個人の画面の状態を作り直す。
+    setState(() {
+      _loggedInName = null;
+      _loggedInIsAdmin = false;
+      _loggedOut = false;
+    });
+    _loadOwnerRole();
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(_attendanceService.deviceUser == null
-            ? '共有端末に変更しました'
-            : '${_attendanceService.deviceUser} の端末に変更しました'),
+        content: Text('${_attendanceService.deviceUser} の端末に変更しました'),
       ),
     );
   }
@@ -788,7 +795,8 @@ class _MyHomePageState extends State<MyHomePage> {
                     : (_viewName == null ? 'ログイン' : 'ログアウト'),
                 loggedIn: _viewName != null,
                 userLabel: _viewName,
-                showDeviceSettings: !_isPersonalDevice,
+                showSwitchToPersonal:
+                    !_isPersonalDevice && widget.fixedName == null,
                 showSwitchToShared:
                     _isPersonalDevice && widget.fixedName == null && _ownerCanShare,
                 showSettings: canOpenSettings(

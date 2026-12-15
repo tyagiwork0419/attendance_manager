@@ -3,32 +3,27 @@ import 'package:flutter/material.dart';
 import '../../../services/attendance_service.dart';
 import '../../../services/gas_client.dart';
 
-/// この端末を共有端末にするか、特定の人の端末にするかを切り替えるダイアログ。
+/// 共有端末を、特定の人の個人端末に戻すダイアログ。
 ///
 /// 名義のある端末はその人のタイムカードをパスワードなしで開けるため、
-/// 変更にはその人のパスワードによる本人確認が要る。
-class DeviceSettingsDialog extends StatefulWidget {
+/// その人の名前とパスワードによる本人確認が要る。成功すると true で閉じる。
+class PersonalDeviceDialog extends StatefulWidget {
   final AttendanceService attendanceService;
   final List<String> userNames;
 
-  /// 現在の名義。共有端末なら null。
-  final String? currentUser;
-
-  const DeviceSettingsDialog({
+  const PersonalDeviceDialog({
     super.key,
     required this.attendanceService,
     required this.userNames,
-    required this.currentUser,
   });
 
   @override
-  State<DeviceSettingsDialog> createState() => _DeviceSettingsDialogState();
+  State<PersonalDeviceDialog> createState() => _PersonalDeviceDialogState();
 }
 
-class _DeviceSettingsDialogState extends State<DeviceSettingsDialog> {
+class _PersonalDeviceDialogState extends State<PersonalDeviceDialog> {
   final TextEditingController _passwordController = TextEditingController();
 
-  late bool _shared;
   String? _selectedName;
   bool _isSubmitting = false;
   String? _errorMessage;
@@ -36,14 +31,7 @@ class _DeviceSettingsDialogState extends State<DeviceSettingsDialog> {
   @override
   void initState() {
     super.initState();
-    _shared = widget.currentUser == null;
-
-    // DropdownButtonFormField は items に無い値を渡すとアサーションで落ちる。
-    // 名義がシートから消えている場合があるので、候補に含まれるか確かめる。
-    final String? current = widget.currentUser;
-    _selectedName = (current != null && widget.userNames.contains(current))
-        ? current
-        : (widget.userNames.isEmpty ? null : widget.userNames.first);
+    _selectedName = widget.userNames.isEmpty ? null : widget.userNames.first;
   }
 
   @override
@@ -66,7 +54,7 @@ class _DeviceSettingsDialogState extends State<DeviceSettingsDialog> {
       final bool ok = await widget.attendanceService.updateDeviceOwner(
         _selectedName!,
         _passwordController.text,
-        shared: _shared,
+        shared: false,
       );
 
       if (!mounted) {
@@ -101,17 +89,10 @@ class _DeviceSettingsDialogState extends State<DeviceSettingsDialog> {
     }
   }
 
-  String get _currentLabel {
-    final String? user = widget.currentUser;
-    return user == null ? '共有端末' : '$user の端末';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final TextStyle? style = Theme.of(context).textTheme.bodyMedium;
-
     return AlertDialog(
-      title: const Text('端末の設定'),
+      title: const Text('個人端末にする'),
       content: SizedBox(
         width: 360,
         child: SingleChildScrollView(
@@ -125,25 +106,9 @@ class _DeviceSettingsDialogState extends State<DeviceSettingsDialog> {
                   child: Text(_errorMessage!,
                       style: const TextStyle(color: Colors.red)),
                 ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('現在: $_currentLabel', style: style),
-              ),
-              CheckboxListTile(
-                value: _shared,
-                onChanged: _isSubmitting
-                    ? null
-                    : (v) => setState(() => _shared = v ?? false),
-                title: const Text('共有端末として使う'),
-                subtitle: const Text('タイムカードの閲覧に毎回パスワードが必要になります。'),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-              ),
               DropdownButtonFormField<String>(
                 value: _selectedName,
-                decoration: InputDecoration(
-                  labelText: _shared ? '名前（確認用）' : 'この端末の持ち主',
-                ),
+                decoration: const InputDecoration(labelText: 'この端末の持ち主'),
                 items: widget.userNames
                     .map((name) =>
                         DropdownMenuItem(value: name, child: Text(name)))
@@ -173,7 +138,7 @@ class _DeviceSettingsDialogState extends State<DeviceSettingsDialog> {
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('保存'),
+              : const Text('個人端末にする'),
         ),
         ElevatedButton(
           onPressed:

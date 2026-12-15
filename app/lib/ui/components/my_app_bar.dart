@@ -7,7 +7,7 @@ enum AppBarMenu {
   login,
   logout,
   changePassword,
-  deviceSettings,
+  switchToPersonal,
   switchToShared,
   settings
 }
@@ -24,8 +24,8 @@ class MyAppBar {
   final String? loginLabel;
   final bool loggedIn;
 
-  /// 「端末の設定」を出すか。個人端末では出さない。
-  final bool showDeviceSettings;
+  /// 「個人端末にする」を出すか。共有端末のときだけ出す。
+  final bool showSwitchToPersonal;
 
   /// 「共有端末モードにする」を出すか。個人端末で、持ち主に共有端末の権限があるとき。
   final bool showSwitchToShared;
@@ -42,7 +42,7 @@ class MyAppBar {
       this.onMenuSelected,
       this.loginLabel,
       this.loggedIn = false,
-      this.showDeviceSettings = true,
+      this.showSwitchToPersonal = false,
       this.showSwitchToShared = false,
       this.showSettings = true,
       this.userLabel});
@@ -83,10 +83,10 @@ class MyAppBar {
                 value: AppBarMenu.changePassword,
                 child: Text('パスワードの変更'),
               ),
-              if (showDeviceSettings)
+              if (showSwitchToPersonal)
                 const PopupMenuItem(
-                  value: AppBarMenu.deviceSettings,
-                  child: Text('端末の設定'),
+                  value: AppBarMenu.switchToPersonal,
+                  child: Text('個人端末にする'),
                 ),
               if (showSwitchToShared)
                 const PopupMenuItem(
