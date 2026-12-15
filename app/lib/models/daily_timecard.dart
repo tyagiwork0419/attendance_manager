@@ -106,7 +106,7 @@ class DailyTimecard {
   List<String> get remarks {
     List<String> rmks = [];
     for (var data in dataList) {
-      for (var remark in data.remarks) {
+      for (var remark in data.displayRemarks) {
         if (!rmks.contains(remark)) {
           rmks.add(remark);
         }

@@ -137,3 +137,42 @@ describe('updateByIdAction', () => {
     expect(results).toHaveLength(2);
   });
 });
+
+describe('updateByIdAction with remarks', () => {
+  it('also rewrites the remarks cell when remarks is a string', async () => {
+    const client = makeSheetsClient(ROWS);
+    const factory = vi.fn(() => client);
+    const drive = makeDriveClient();
+
+    await updateByIdAction(drive, factory, {
+      fileName: '2026年',
+      sheetName: '8月',
+      postData: {
+        id: 1,
+        status: 'normal',
+        remarks: '昼休憩なし',
+        dateTime: '2026/08/31 09:00:00',
+      },
+    });
+
+    expect(client.batchUpdateValues).toHaveBeenCalledWith([
+      { range: '8月!E2', values: [['normal']] },
+      { range: '8月!F2', values: [['昼休憩なし']] },
+    ]);
+  });
+
+  it('keeps writing only the status when remarks is not sent', async () => {
+    const client = makeSheetsClient(ROWS);
+    const factory = vi.fn(() => client);
+
+    await updateByIdAction(makeDriveClient(), factory, {
+      fileName: '2026年',
+      sheetName: '8月',
+      postData: { id: 2, status: 'deleted', dateTime: '2026/08/31 18:00:00' },
+    });
+
+    expect(client.batchUpdateValues).toHaveBeenCalledWith([
+      { range: '8月!E3', values: [['deleted']] },
+    ]);
+  });
+});

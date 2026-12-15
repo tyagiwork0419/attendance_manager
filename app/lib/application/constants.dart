@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class Constants {
   //const Constants();
 
-  static const String version = '0.0.63';
+  static const String version = '0.0.64';
 
   /// バックエンドのエンドポイント（Vercel Functions。旧GAS Web アプリから移行済み）。
   ///
@@ -16,6 +16,21 @@ class Constants {
     'GAS_WEB_APP_URL',
     defaultValue: 'https://attendance-manager-backend-kappa.vercel.app/api/exec',
   );
+
+  /// 出勤の打刻の備考に入れる、その日だけ昼休憩の差し引きを外す印。
+  static const String lunchBreakSkipRemark = '昼休憩なし';
+
+  /// 昼休憩を差し引いた組の備考。
+  static const String lunchBreakDeductedRemark = '昼休憩 -1h';
+
+  /// タイムカード画面の注記。計算の規則は TimecardData の `lunchBreakApplicable`。
+  static const String lunchBreakNote =
+      '※平日に11時台までに出勤し、14時以降に退勤した日は、昼休憩として1時間を差し引いています。'
+      '昼休憩を取らなかった日は、その日の「編集」画面で外せます。';
+
+  /// 集計画面の注記。
+  static const String lunchBreakSummaryNote =
+      '※総労働時間は、平日に11時台までに出勤し14時以降に退勤した日の昼休憩（1時間）を差し引いた時間です。';
 
   static const double paddingMiddium = 10;
   static const String locale = 'ja';

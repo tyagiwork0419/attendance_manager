@@ -6,6 +6,7 @@ import '../models/calendar.dart';
 import '../models/monthly_timecard.dart';
 import 'gas_client.dart';
 import '../models/attend_data.dart';
+import '../models/lunch_break.dart';
 
 class AttendanceService {
   final GasClient _gasClient;
@@ -209,6 +210,21 @@ class AttendanceService {
     List<dynamic> jsonObj = json.decode(jsonResult);
     var result = _parseAttendDataFromJson(jsonObj);
     return result;
+  }
+
+  /// その日の昼休憩の自動差し引きを外す（[skipped] が true）／戻す（false）。
+  ///
+  /// 出勤の打刻の備考に「昼休憩なし」の印を付け外しして保存し、その日の全データを返す。
+  /// 渡した [clockIn] は変更しない。
+  Future<List<AttendData>> setLunchBreakSkipped(
+      AttendData clockIn, bool skipped) {
+    final AttendData updated = AttendData(
+        clockIn.name, clockIn.type, clockIn.dateTime,
+        status: clockIn.status,
+        remarks: withLunchBreakSkipped(clockIn.remarks, skipped))
+      ..id = clockIn.id;
+    return updateById(
+        getSheetId(clockIn.dateTime), getSheetName(clockIn.dateTime), updated);
   }
 
   Future<void> getEvents() async {

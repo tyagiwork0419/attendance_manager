@@ -9,6 +9,7 @@ import {
   resolveYearSpreadsheetId,
   selectByDate,
   selectByName,
+  updateRowById,
   updateStatusById,
 } from '../src/attendance.js';
 
@@ -126,6 +127,40 @@ describe('updateStatusById', () => {
   it('does nothing when no row matches the id', async () => {
     const client = makeSheetsClient(ROWS);
     await updateStatusById(client, '8月', 999, 'deleted');
+    expect(client.batchUpdateValues).not.toHaveBeenCalled();
+  });
+});
+
+describe('updateRowById', () => {
+  it('updates the status and remarks cells of the matching row', async () => {
+    const client = makeSheetsClient(ROWS);
+    await updateRowById(client, '8月', 1, { status: 'normal', remarks: '昼休憩なし' });
+    expect(client.batchUpdateValues).toHaveBeenCalledWith([
+      { range: '8月!E2', values: [['normal']] },
+      { range: '8月!F2', values: [['昼休憩なし']] },
+    ]);
+  });
+
+  it('clears the remarks cell when an empty string is given', async () => {
+    const client = makeSheetsClient(ROWS);
+    await updateRowById(client, '8月', 1, { status: 'normal', remarks: '' });
+    expect(client.batchUpdateValues).toHaveBeenCalledWith([
+      { range: '8月!E2', values: [['normal']] },
+      { range: '8月!F2', values: [['']] },
+    ]);
+  });
+
+  it('leaves the remarks cell alone when remarks is not given', async () => {
+    const client = makeSheetsClient(ROWS);
+    await updateRowById(client, '8月', 1, { status: 'deleted' });
+    expect(client.batchUpdateValues).toHaveBeenCalledWith([
+      { range: '8月!E2', values: [['deleted']] },
+    ]);
+  });
+
+  it('does nothing when no row matches the id', async () => {
+    const client = makeSheetsClient(ROWS);
+    await updateRowById(client, '8月', 999, { status: 'normal', remarks: 'x' });
     expect(client.batchUpdateValues).not.toHaveBeenCalled();
   });
 });

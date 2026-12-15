@@ -284,6 +284,10 @@ class _SummaryPageState extends State<SummaryPage> {
                   ),
                 ),
               ),
+              Padding(
+                  padding: Constants.topBottomPadding,
+                  child: Text(Constants.lunchBreakSummaryNote,
+                      style: Theme.of(context).textTheme.bodySmall)),
             ]),
           ),
         ),

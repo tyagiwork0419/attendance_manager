@@ -171,6 +171,50 @@ void main() {
     expect(f.sent.last['token'], 'session-token');
   });
 
+  test('昼休憩の印を付けると、出勤の打刻の備考に「昼休憩なし」を入れて保存する', () async {
+    final _Fixture f = _Fixture((_) => [
+          {
+            'id': 7,
+            'name': '山田',
+            'type': '出勤',
+            'dateTime': '2026/08/31 09:00:00',
+            'status': 'normal',
+            'remarks': '昼休憩なし',
+          }
+        ]);
+    final AttendData clockIn = AttendData(
+        '山田', AttendType.clockIn, DateTime(2026, 8, 31, 9, 0),
+        remarks: ['']);
+    clockIn.id = 7;
+
+    final List<AttendData> result =
+        await f.service.setLunchBreakSkipped(clockIn, true);
+
+    expect(f.sent.single['action'], 'updateById');
+    final Map<String, dynamic> post =
+        (f.sent.single['parameters'] as Map<String, dynamic>)['postData']
+            as Map<String, dynamic>;
+    expect(post['id'], '7');
+    expect(post['status'], 'normal');
+    expect(post['remarks'], '昼休憩なし');
+    expect(result.single.remarks, ['昼休憩なし']);
+  });
+
+  test('昼休憩の印を戻すと、備考から印だけを取り除いて保存する', () async {
+    final _Fixture f = _Fixture((_) => []);
+    final AttendData clockIn = AttendData(
+        '山田', AttendType.clockIn, DateTime(2026, 8, 31, 9, 0),
+        remarks: ['メモ', '昼休憩なし']);
+    clockIn.id = 7;
+
+    await f.service.setLunchBreakSkipped(clockIn, false);
+
+    final Map<String, dynamic> post =
+        (f.sent.single['parameters'] as Map<String, dynamic>)['postData']
+            as Map<String, dynamic>;
+    expect(post['remarks'], 'メモ');
+  });
+
   test('共有端末にすると、端末の名義が共有（なし）になる', () async {
     final _Fixture f = _Fixture((_) => {'user': '', 'shared': true});
     expect(f.service.deviceUser, '山田');

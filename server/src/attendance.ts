@@ -125,6 +125,19 @@ export async function updateStatusById(
   id: number,
   status: string
 ): Promise<void> {
+  await updateRowById(client, sheetName, id, { status });
+}
+
+/**
+ * id が一致する行の status と、渡されたときだけ remarks を書き換える。
+ * 時刻や名前は変更しない。remarks は空文字でも書き込む（備考を消せる）。
+ */
+export async function updateRowById(
+  client: SheetsClient,
+  sheetName: string,
+  id: number,
+  fields: { status: string; remarks?: string }
+): Promise<void> {
   const rows = await client.getValues(sheetName);
   const header = rows[0] ?? [];
   const col = columnIndexes(header);
@@ -137,8 +150,14 @@ export async function updateStatusById(
     }
     updates.push({
       range: `${sheetName}!${columnLetter(col.status)}${i + 1}`,
-      values: [[status]],
+      values: [[fields.status]],
     });
+    if (fields.remarks !== undefined) {
+      updates.push({
+        range: `${sheetName}!${columnLetter(col.remarks)}${i + 1}`,
+        values: [[fields.remarks]],
+      });
+    }
   }
 
   if (updates.length > 0) {

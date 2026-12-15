@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 
 import 'attend_data.dart';
 import 'datetime_utility.dart';
+import 'lunch_break.dart';
+import '../application/constants.dart';
 
 class TimecardData {
   late String name;
@@ -12,6 +14,9 @@ class TimecardData {
 
   late List<String> errors;
   late List<String> remarks;
+
+  /// その日の昼休憩の差し引きを外しているか（出勤の打刻の備考の印）。
+  late bool lunchBreakSkipped;
 
   final DateFormat _monthDayFormat = DateFormat('MM/dd(E)', 'ja');
 
@@ -23,7 +28,8 @@ class TimecardData {
       {this.clockInTime,
       this.clockOutTime,
       List<String>? errors,
-      List<String>? remarks})
+      List<String>? remarks,
+      this.lunchBreakSkipped = false})
       : errors = errors ?? [],
         remarks = remarks ?? [];
 
@@ -68,7 +74,8 @@ class TimecardData {
         clockInTime: clockInTime,
         clockOutTime: clockOutTime,
         remarks: remarks,
-        errors: errors);
+        errors: errors,
+        lunchBreakSkipped: lunchBreakSkipped);
   }
 
   double get elapsedTime {
@@ -77,7 +84,7 @@ class TimecardData {
     }
 
     double elapsed = (clockOutTime!.difference(clockInTime!).inMinutes / 60);
-    if (_includingLunchTime()) {
+    if (lunchBreakDeducted) {
       elapsed -= 1;
     }
     return elapsed;
@@ -87,12 +94,21 @@ class TimecardData {
     return elapsedTime.toStringAsFixed(1);
   }
 
+  /// 画面と CSV に出す備考。空の備考は除き、昼休憩の扱いを添える。
+  List<String> get displayRemarks {
+    final List<String> list = remarks.where((r) => r.isNotEmpty).toList();
+    if (lunchBreakDeducted) {
+      list.add(Constants.lunchBreakDeductedRemark);
+    } else if (lunchBreakApplicable && lunchBreakSkipped) {
+      list.add(Constants.lunchBreakSkipRemark);
+    }
+    return list;
+  }
+
   String get remarksStr {
     String str = '';
-    if (remarks.isNotEmpty) {
-      for (var remark in remarks) {
-        str += '$remark, ';
-      }
+    for (var remark in displayRemarks) {
+      str += '$remark, ';
     }
 
     if (errors.isNotEmpty) {
@@ -123,13 +139,19 @@ class TimecardData {
   }
   */
 
-  bool _includingLunchTime() {
-    bool isWeekday = clockInTime!.isWeekday;
-    bool includinglunchTime =
-        (clockInTime!.hour <= 11 && clockOutTime!.hour >= 14);
-
-    return isWeekday && includinglunchTime;
+  /// 昼休憩の自動差し引きの対象か。平日に11時台までに出勤し、14時以降に退勤した組。
+  /// 出勤と退勤の両方がある組だけが対象。
+  bool get lunchBreakApplicable {
+    if (clockInTime == null || clockOutTime == null) {
+      return false;
+    }
+    return clockInTime!.isWeekday &&
+        clockInTime!.hour <= 11 &&
+        clockOutTime!.hour >= 14;
   }
+
+  /// 昼休憩を差し引いているか（対象で、その日の印で外していない）。
+  bool get lunchBreakDeducted => lunchBreakApplicable && !lunchBreakSkipped;
 
   static void addData(List<TimecardData> list, CreateState state) {}
 
@@ -163,7 +185,8 @@ class TimecardData {
               break;
             case AttendType.clockIn:
               data = TimecardData(attendData.name,
-                  clockInTime: attendData.dateTime);
+                  clockInTime: attendData.dateTime,
+                  lunchBreakSkipped: isLunchBreakSkipped(attendData.remarks));
               //最後のデータならリストに追加
               if (i == attendDataList.length - 1) {
                 /*
@@ -217,7 +240,8 @@ class TimecardData {
               dataList.add(data.copyWith());
 
               data = TimecardData(attendData.name,
-                  clockInTime: attendData.dateTime);
+                  clockInTime: attendData.dateTime,
+                  lunchBreakSkipped: isLunchBreakSkipped(attendData.remarks));
               //最後のデータならリストに追加
               if (i == attendDataList.length - 1) {
                 /*

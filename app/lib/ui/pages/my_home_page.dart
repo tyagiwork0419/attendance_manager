@@ -7,6 +7,7 @@ import 'package:flutter_expandable_table/flutter_expandable_table.dart';
 import 'package:intl/intl.dart';
 
 import '../../models/attend_data.dart';
+import '../../models/lunch_break.dart';
 import '../../models/personal_view.dart';
 import '../../services/attendance_service.dart';
 import '../../services/gas_client.dart';
@@ -741,6 +742,61 @@ class _MyHomePageState extends State<MyHomePage> {
     _handleError(error);
   }
 
+  /// その日の、有効な出勤の打刻。昼休憩の切り替えの対象。
+  List<AttendData> get _clockIns => _dataList
+      .where((AttendData d) =>
+          d.type == AttendType.clockIn && d.status == Status.normal)
+      .toList();
+
+  /// その日の昼休憩の自動差し引きを外す／戻す。出勤の打刻の備考に印を付け外しして保存する。
+  Future<void> _setLunchBreakSkipped(bool skipped) async {
+    final List<AttendData> clockIns = _clockIns;
+    if (clockIns.isEmpty || _isLoading) {
+      return;
+    }
+
+    try {
+      setState(() {
+        _isLoading = true;
+      });
+      List<AttendData>? result;
+      for (final AttendData clockIn in clockIns) {
+        result = await _attendanceService.setLunchBreakSkipped(clockIn, skipped);
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isLoading = false;
+        _updateDataRow(result!);
+      });
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _isLoading = false;
+      });
+      _handleError(e);
+    }
+  }
+
+  /// タイムカードから開いたその日の編集画面で、昼休憩の差し引きを日ごとに切り替える。
+  Widget _lunchBreakSwitch() {
+    final bool skipped =
+        _clockIns.any((AttendData d) => isLunchBreakSkipped(d.remarks));
+
+    return Padding(
+        padding: Constants.allPadding,
+        child: SwitchListTile(
+          value: !skipped,
+          onChanged: _isLoading ? null : (bool deduct) => _setLunchBreakSkipped(!deduct),
+          title: const Text('昼休憩（1時間）を差し引く'),
+          subtitle: const Text(
+              '平日に11時台までに出勤し14時以降に退勤した日は、労働時間から1時間を引きます。昼休憩を取らなかった日はオフにします。'),
+        ));
+  }
+
   /// 個人端末でログアウト中に、打刻ボタンの代わりに出す大きなログインボタン。
   Widget _bigLoginButton() {
     return Padding(
@@ -855,6 +911,9 @@ class _MyHomePageState extends State<MyHomePage> {
                   onGetResults: _onGetResults,
                   onError: _onError,
                   onDeviceRevoked: widget.onDeviceRevoked),
+            // タイムカードから開いた編集画面では、その日の昼休憩の差し引きを切り替えられる。
+            if (widget.fixedName != null && _clockIns.isNotEmpty)
+              _lunchBreakSwitch(),
             // 個人名義の端末、またはタイムカードから開いて打刻対象が
             // 固定されている場合は、選択ボタンは不要。
             // 個人端末のログアウト中は、打刻しないので名前ボタンも要らない

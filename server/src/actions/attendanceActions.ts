@@ -5,7 +5,7 @@ import {
   resolveYearSpreadsheetId,
   selectByDate,
   selectByName,
-  updateStatusById,
+  updateRowById,
   type AttendRecord,
 } from '../attendance.js';
 import { parseJstDateTime } from '../dateFormat.js';
@@ -102,6 +102,8 @@ export async function insertRowsAction(
 interface UpdatePostData {
   id?: unknown;
   status?: unknown;
+  /** 文字列で送られたときだけ remarks 列も書き換える（昼休憩の印などに使う）。 */
+  remarks?: unknown;
   dateTime?: unknown;
 }
 
@@ -117,7 +119,10 @@ export async function updateByIdAction(
   const dateTimeStr = str(postData.dateTime);
 
   const client = await resolveMonthSheetClient(drive, sheetsFactory, str(args.fileName), sheetName);
-  await updateStatusById(client, sheetName, id, str(postData.status));
+  await updateRowById(client, sheetName, id, {
+    status: str(postData.status),
+    remarks: typeof postData.remarks === 'string' ? postData.remarks : undefined,
+  });
 
   return selectByDate(client, sheetName, parseJstDateTime(dateTimeStr));
 }

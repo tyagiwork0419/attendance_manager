@@ -482,6 +482,10 @@ class _TimecardPageState extends State<TimecardPage> {
                                 defaultsRowHeight: 60,
                                 isLoading: _isLoading)),
                       )),
+                  Padding(
+                      padding: Constants.topBottomPadding,
+                      child: Text(Constants.lunchBreakNote,
+                          style: Theme.of(context).textTheme.bodySmall)),
                   _commnadButtons(),
                 ])))));
   }
