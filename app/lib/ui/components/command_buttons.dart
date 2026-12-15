@@ -20,6 +20,10 @@ class CommandButtons extends StatefulWidget {
   final String name;
   final DateTime dateTime;
 
+  /// false の間は、すべてのボタンを押せなくする（表示は残る）。
+  /// データの読み込み中に打刻や画面遷移をさせないために使う。
+  final bool enabled;
+
   /// 表示中の日のデータ。出退勤が連続していないかの判定に使う。
   final List<AttendData> dataList;
 
@@ -38,6 +42,7 @@ class CommandButtons extends StatefulWidget {
     this.dateTime, {
     super.key,
     required this.dataList,
+    this.enabled = true,
     this.clockIn = true,
     this.clockOut = true,
     this.timecard = true,
@@ -62,8 +67,10 @@ class _CommandButtonsState extends State<CommandButtons> {
 
   @override
   Widget build(BuildContext context) {
+    // 無効の間は、押せないと分かるように、色を灰色にする（有効のときの色のままだと、
+    // 押しても反応しないのが壊れているように見える）。
     TextStyle? buttonTextStyle1 = TextStyle(
-        color: Colors.black,
+        color: widget.enabled ? Colors.black : Colors.black38,
         fontSize: Theme.of(context).textTheme.bodyLarge?.fontSize);
     /*
     TextStyle? buttonTextStyle2 = TextStyle(
@@ -86,45 +93,41 @@ class _CommandButtonsState extends State<CommandButtons> {
                         width: constraints.maxWidth * buttonWidthMulti,
                         height: buttonHeight,
                         child: ElevatedButton(
-                            style: ButtonStyle(
-                                backgroundColor:
-                                    MaterialStateProperty.all<Color?>(
-                                        Constants.green)),
-                            onPressed: _manualClockIn,
+                            style: _style(Constants.green),
+                            onPressed: widget.enabled ? _manualClockIn : null,
                             child: Text('出勤', style: buttonTextStyle1))),
                   if (widget.clockOut)
                     SizedBox(
                         width: constraints.maxWidth * buttonWidthMulti,
                         height: buttonHeight,
                         child: ElevatedButton(
-                            onPressed: _manualClockOut,
-                            style: ButtonStyle(
-                                backgroundColor:
-                                    MaterialStateProperty.all<Color?>(
-                                        Constants.red)),
+                            onPressed: widget.enabled ? _manualClockOut : null,
+                            style: _style(Constants.red),
                             child: Text('退勤', style: buttonTextStyle1))),
                   SizedBox(
                       width: constraints.maxWidth * buttonWidthMulti,
                       height: buttonHeight,
                       child: ElevatedButton(
-                          style: ButtonStyle(
-                              backgroundColor:
-                                  MaterialStateProperty.all<Color?>(
-                                      Constants.yellow)),
-                          onPressed: _setPaidHoliday,
+                          style: _style(Constants.yellow),
+                          onPressed: widget.enabled ? _setPaidHoliday : null,
                           child: Text('有休', style: buttonTextStyle1))),
                   if (widget.timecard)
                     SizedBox(
                         width: constraints.maxWidth * buttonWidthMulti,
                         height: buttonHeight,
                         child: ElevatedButton(
-                            style: ButtonStyle(
-                                backgroundColor:
-                                    MaterialStateProperty.all<Color?>(
-                                        Constants.brown)),
-                            onPressed: _openTimecard,
+                            style: _style(Constants.brown),
+                            onPressed: widget.enabled ? _openTimecard : null,
                             child: Text('タイムカード', style: buttonTextStyle1))),
                 ]));
+  }
+
+  /// 有効のときは [color]、無効のときは灰色の背景にする。
+  ButtonStyle _style(Color color) {
+    return ButtonStyle(
+        backgroundColor: MaterialStateProperty.resolveWith<Color?>(
+            (Set<MaterialState> states) =>
+                states.contains(MaterialState.disabled) ? Colors.black12 : color));
   }
 
   Future<void> _manualClockIn() async {

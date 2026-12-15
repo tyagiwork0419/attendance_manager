@@ -41,7 +41,6 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   csv:
-  universal_html:
   flutter_expandable_table:
   #   path: ./plugins/flutter_expandable_table-2.0.0
 

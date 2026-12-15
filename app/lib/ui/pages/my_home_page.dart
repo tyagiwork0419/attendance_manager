@@ -161,11 +161,14 @@ class _MyHomePageState extends State<MyHomePage> {
       }
     });
 
+    // 画面（表・日付・ボタン）は、データを待たずに先に出す。起動時のスピナーは最初のフレームで消し、
+    // データが届くまでは表の上の読み込み表示で待つ（その間、ボタンは押せない）。
+    WidgetsBinding.instance.addPostFrameCallback((_) => hideSplash());
+
     // 最初の画面に必要な今日のデータを最優先にする。名前一覧・持ち主の情報・休日・設定は、
     // それが届いてから（遅くても数秒後に）取りに行く。同時に何本も送ると、
     // サーバーが同時に起動して、肝心の今日のデータが遅くなる。
     final Future<void> first = _getByDateTime(_selectedDate);
-    first.whenComplete(hideSplash);
     runAfterFirstLoad(first, _loadSecondary);
   }
 
@@ -825,7 +828,7 @@ class _MyHomePageState extends State<MyHomePage> {
             width: double.infinity,
             height: 64,
             child: ElevatedButton(
-                onPressed: _login,
+                onPressed: _isLoading ? null : _login,
                 child: Text('ログイン',
                     style: TextStyle(
                         fontSize: Theme.of(context)
@@ -927,6 +930,7 @@ class _MyHomePageState extends State<MyHomePage> {
                 (_userNames.isNotEmpty || _viewName != null))
               CommandButtons(_attendanceService, _chooseName, dateTime,
                   dataList: _dataList,
+                  enabled: !_isLoading,
                   onPickDate: _onPickDate,
                   onGetResults: _onGetResults,
                   onError: _onError,

@@ -9,14 +9,13 @@ import 'package:intl/intl.dart';
 import 'package:month_picker_dialog/month_picker_dialog.dart';
 import 'package:nil/nil.dart';
 
-import 'package:universal_html/html.dart' as html;
-
 import '../../application/constants.dart';
 import '../../models/attend_data.dart';
 import '../../models/daily_timecard.dart';
 import '../../models/encoder.dart';
 import '../../models/timecard_data.dart';
 import '../../services/attendance_service.dart';
+import '../../services/download.dart';
 import '../components/data_table_view.dart';
 import '../components/dialogs/error_dialog.dart';
 import '../components/my_app_bar.dart';
@@ -406,22 +405,16 @@ class _TimecardPageState extends State<TimecardPage> {
   void csvDownload(
       {required String fileName, required String csv, bool utf8BOM = false}) {
     if (!kIsWeb) return;
-    html.AnchorElement anchorElement;
+    final String href;
     if (utf8BOM) {
       //　Excelで開く用に日本語を含む場合はUTF-8 BOMにする措置
       // ref. https://github.com/close2/csv/issues/41#issuecomment-899038353
       final base64CsvBytes = Encoder.toUtf8WithBOM(csv);
-      anchorElement = html.AnchorElement(
-        href: 'data:text/plain;charset=utf-8;base64,$base64CsvBytes',
-      );
+      href = 'data:text/plain;charset=utf-8;base64,$base64CsvBytes';
     } else {
-      anchorElement = html.AnchorElement(
-        href: 'data:text/plain;charset=utf-8,$csv',
-      );
+      href = 'data:text/plain;charset=utf-8,$csv';
     }
-    anchorElement
-      ..setAttribute('download', fileName)
-      ..click();
+    downloadDataUrl(href: href, fileName: fileName);
   }
 
   Widget _commnadButtons() {
