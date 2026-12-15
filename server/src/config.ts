@@ -12,6 +12,8 @@ export const USERS_SPREADSHEET_ID = '1wMNwaPobjjov3orYkEpuoaqEx6YC3BSBHLBGZFukb6
 export const USERS_SHEET_NAME = 'users';
 export const DEVICES_SHEET_NAME = 'devices';
 export const SETTINGS_SHEET_NAME = 'settings';
+/** 年間休日リスト（日本の祝日と会社の休日）。 */
+export const HOLIDAYS_SHEET_NAME = 'holidays';
 
 export const TIMEZONE = 'Asia/Tokyo';
 

@@ -288,6 +288,31 @@ class AttendanceService {
     return _gasClient.setSharedDevicePermission(target, allowed);
   }
 
+  /// その年の休日の一覧。管理者でなければ [GasException] を投げる。
+  Future<List<Map<String, dynamic>>> getHolidayList(int year) {
+    return _gasClient.getHolidayList(year);
+  }
+
+  /// 会社の休日を追加する（終了日を渡すと、その範囲の各日）。追加した件数を返す。
+  Future<int> addCompanyHolidays({
+    required String startDate,
+    String? endDate,
+    required String name,
+  }) {
+    return _gasClient.addCompanyHolidays(
+        startDate: startDate, endDate: endDate, name: name);
+  }
+
+  /// 休日を1件削除する。
+  Future<bool> deleteHoliday(String date, String kind) {
+    return _gasClient.deleteHoliday(date, kind);
+  }
+
+  /// その年の日本の祝日を内閣府のデータから取り込み直す。足した件数を返す。
+  Future<int> importNationalHolidays(int year) {
+    return _gasClient.importNationalHolidays(year);
+  }
+
   /// 設定を保存する。管理者でなければ [GasException] を投げる。
   Future<Map<String, dynamic>> updateSettings(
     Map<String, dynamic> settings,

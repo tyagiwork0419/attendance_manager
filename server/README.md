@@ -70,8 +70,11 @@ npm run typecheck
 | 対象スプレッドシート（users/devices/settings） | [gas/README.md](../gas/README.md)のリンク先 | 編集者 |
 | 打刻データの年ファイルが入っているDriveフォルダ | `gas/AttendanceManagerBackend.js`の`FOLDER_ID` | 編集者 |
 | 年ファイルのテンプレート | `gas/AttendanceManagerBackend.js`の`TEMPLATE_FILE_ID`（通常はフォルダの共有に含まれる） | 編集者 |
-| 祝日カレンダー（`ja.japanese#holiday@group.v.calendar.google.com`） | Googleカレンダーの設定 | 予定の表示（閲覧） |
-| 会社の休日カレンダー | 管理者設定画面の「会社の休日カレンダーID」 | 予定の表示（閲覧） |
+| 会社の休日カレンダー（初回の移行でだけ読む。移行後は不要） | 管理者設定画面の「会社の休日カレンダーID」 | 予定の表示（閲覧） |
+
+日本の祝日は、内閣府の公開データ（CSV）から取り込むので、カレンダーの共有は要らない。
+休日の一覧は users スプレッドシートの `holidays` シートに保存される
+（[ADR 0012](../docs/adr/0012-own-holiday-list.md)）。
 
 いずれも、各リソースの「共有」メニューからサービスアカウントのメール
 アドレスを追加すればよい（Googleドライブのファイル共有と同じ操作）。

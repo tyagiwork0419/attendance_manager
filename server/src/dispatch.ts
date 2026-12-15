@@ -22,6 +22,13 @@ import {
 } from './actions/sharedDevicePermission.js';
 import { getEventsAction } from './actions/getEvents.js';
 import {
+  addCompanyHolidays,
+  deleteHolidayAction,
+  getHolidayList,
+  importNationalHolidays,
+} from './actions/holidays.js';
+import { fetchNationalHolidays, type NationalHoliday } from './japaneseHolidays.js';
+import {
   insertRowsAction,
   selectByDateAction,
   selectByNameAction,
@@ -40,7 +47,7 @@ const DEVICE_ACTIONS = ['getDeviceInfo', 'switchToSharedDevice', 'getEvents', 's
 const PERSONAL_ACTIONS = ['selectByName', 'selectByNameForYear'];
 
 /** 端末トークンに加えて、現在のパスワードによる本人確認を行う操作。 */
-const ACCOUNT_ACTIONS = ['changePassword', 'updateDeviceOwner', 'getAdminSettings', 'updateSettings', 'getInviteCredentials', 'getSharedDevicePermissions', 'setSharedDevicePermission'];
+const ACCOUNT_ACTIONS = ['changePassword', 'updateDeviceOwner', 'getAdminSettings', 'updateSettings', 'getInviteCredentials', 'getSharedDevicePermissions', 'setSharedDevicePermission', 'getHolidayList', 'addCompanyHolidays', 'deleteHoliday', 'importNationalHolidays'];
 
 export interface DispatchServices {
   usersClient: SheetsClient;
@@ -48,6 +55,8 @@ export interface DispatchServices {
   calendar: CalendarClient;
   sheetsFactory: (spreadsheetId: string) => SheetsClient;
   sessionSecret: string;
+  /** 内閣府の祝日を取得する。省略時は実際に通信する（テストで差し替える）。 */
+  fetchNationalHolidays?: () => Promise<NationalHoliday[]>;
 }
 
 /** 本番用のサービス一式を組み立てる。サービスアカウントの認証情報が必要。 */
@@ -152,6 +161,23 @@ export async function dispatch(rawBody: string, services: DispatchServices): Pro
     if (action === 'setSharedDevicePermission') {
       return await setSharedDevicePermission(services.usersClient, untypedBody, actor);
     }
+    if (action === 'getHolidayList') {
+      return await getHolidayList(services.usersClient, untypedBody, actor);
+    }
+    if (action === 'addCompanyHolidays') {
+      return await addCompanyHolidays(services.usersClient, untypedBody, actor);
+    }
+    if (action === 'deleteHoliday') {
+      return await deleteHolidayAction(services.usersClient, untypedBody, actor);
+    }
+    if (action === 'importNationalHolidays') {
+      return await importNationalHolidays(
+        services.usersClient,
+        services.fetchNationalHolidays ?? (() => fetchNationalHolidays()),
+        untypedBody,
+        actor
+      );
+    }
 
     if (action === 'getDeviceInfo') {
       return ok(await getDeviceInfo(services.usersClient, device));
@@ -194,7 +220,15 @@ async function invokeDataAction(
     case 'getEvents': {
       const years = await listYears(services.drive);
       const settings = await loadSettings(services.usersClient);
-      return getEventsAction(services.calendar, settings.companyHolidayCalendarId, years);
+      return getEventsAction(
+        {
+          client: services.usersClient,
+          calendar: services.calendar,
+          companyHolidayCalendarId: settings.companyHolidayCalendarId,
+          fetchNational: services.fetchNationalHolidays ?? (() => fetchNationalHolidays()),
+        },
+        years
+      );
     }
     case 'selectByDate':
       return selectByDateAction(services.drive, services.sheetsFactory, parameters);

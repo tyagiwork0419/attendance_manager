@@ -4,6 +4,8 @@ import { sha256Hex, signSessionToken } from '../src/crypto.js';
 import type { SheetsClient } from '../src/google/sheets.js';
 import type { DriveClient } from '../src/google/drive.js';
 import type { CalendarClient } from '../src/google/calendar.js';
+import { currentJstYear } from '../src/actions/getEvents.js';
+import { HOLIDAY_HEADER, makeHolidaySheet } from './helpers/holidaySheet.js';
 
 const SECRET = 'test-secret';
 
@@ -501,5 +503,70 @@ describe('dispatch: switchToSharedDevice', () => {
       })
     );
     expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+  });
+});
+
+describe('dispatch: holidays', () => {
+  const deviceToken = 'holiday-device';
+  const year = currentJstYear();
+
+  function servicesFor(owner: string, holidayRows?: string[][]) {
+    const sheet = makeHolidaySheet(holidayRows, {
+      users: USERS,
+      devices: [DEVICE_HEADER, [sha256Hex(deviceToken), owner, '', '', '', 'FALSE']],
+    });
+    const fetchNationalHolidays = vi.fn(async () => [
+      { date: `${year}/01/01`, name: '元日' },
+    ]);
+    return { sheet, fetchNationalHolidays, services: makeServices({ usersClient: sheet, fetchNationalHolidays }) };
+  }
+
+  const send = (action: string, extra: Record<string, unknown> = {}, token = deviceToken) =>
+    JSON.stringify({ action, deviceToken: token, ...extra });
+
+  it('refuses every holiday admin action from an unregistered device', async () => {
+    const { services } = servicesFor('八木', [HOLIDAY_HEADER]);
+    for (const action of ['getHolidayList', 'addCompanyHolidays', 'deleteHoliday', 'importNationalHolidays']) {
+      expect(await dispatch(send(action, { year, startDate: `${year}/01/01` }, 'not-registered'), services)).toMatchObject({
+        ok: false,
+        code: 'device_unauthorized',
+      });
+    }
+  });
+
+  it('lets an admin-owned device add and list company holidays without a password', async () => {
+    const { services } = servicesFor('八木', [HOLIDAY_HEADER]);
+
+    const added = await dispatch(
+      send('addCompanyHolidays', {
+        startDate: `${year}/05/03`,
+        endDate: `${year}/05/05`,
+        holidayName: 'ゴールデンウィーク',
+      }),
+      services
+    );
+    expect(added).toEqual({ ok: true, result: { added: 3 } });
+
+    const listed = await dispatch(send('getHolidayList', { year }), services);
+    expect(listed.ok && (listed.result as unknown[]).length).toBe(3);
+  });
+
+  it('refuses an ordinary owner and ignores a claimed admin name', async () => {
+    const { sheet, services } = servicesFor('大滝', [HOLIDAY_HEADER]);
+    const result = await dispatch(
+      send('addCompanyHolidays', { name: '八木', startDate: `${year}/05/03`, holidayName: 'x' }),
+      services
+    );
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+    expect(sheet.holidayRows()).toEqual([HOLIDAY_HEADER]);
+  });
+
+  it('serves getEvents from the holidays sheet, filling the current year from the injected source', async () => {
+    const { sheet, fetchNationalHolidays, services } = servicesFor('大滝', [HOLIDAY_HEADER]);
+    const result = await dispatch(send('getEvents'), services);
+
+    expect(result).toEqual({ ok: true, result: [{ date: `${year}/01/01 00:00:00`, name: '元日' }] });
+    expect(fetchNationalHolidays).toHaveBeenCalledTimes(1);
+    expect(sheet.holidayRows()).toHaveLength(2);
   });
 });

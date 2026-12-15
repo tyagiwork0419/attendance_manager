@@ -276,6 +276,58 @@ class GasClient {
     return result as Map<String, dynamic>;
   }
 
+  /// その年の休日（日本の祝日と会社の休日）の一覧。管理者のみ。
+  /// 各要素は `date`（yyyy/MM/dd）・`name`・`kind`（`national` / `company`）。
+  Future<List<Map<String, dynamic>>> getHolidayList(int year) async {
+    final dynamic result = await _send({
+      'action': 'getHolidayList',
+      'year': year,
+      'deviceToken': _device.token,
+    });
+    return (result as List)
+        .map((dynamic e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// 会社の休日を、開始日〜終了日（省略可）の各日に追加する。追加した件数を返す。管理者のみ。
+  ///
+  /// 休日の名前は `holidayName` で送る（`name` は管理者の確認用の項目と紛らわしいため）。
+  Future<int> addCompanyHolidays({
+    required String startDate,
+    String? endDate,
+    required String name,
+  }) async {
+    final dynamic result = await _send({
+      'action': 'addCompanyHolidays',
+      'startDate': startDate,
+      if (endDate != null) 'endDate': endDate,
+      'holidayName': name,
+      'deviceToken': _device.token,
+    });
+    return ((result as Map)['added'] as num).toInt();
+  }
+
+  /// 休日を1件削除する（日付と種別で指定）。削除できたら true。管理者のみ。
+  Future<bool> deleteHoliday(String date, String kind) async {
+    final dynamic result = await _send({
+      'action': 'deleteHoliday',
+      'date': date,
+      'kind': kind,
+      'deviceToken': _device.token,
+    });
+    return (result as Map)['removed'] == true;
+  }
+
+  /// その年の日本の祝日を内閣府のデータから取り込み直す。足した件数を返す。管理者のみ。
+  Future<int> importNationalHolidays(int year) async {
+    final dynamic result = await _send({
+      'action': 'importNationalHolidays',
+      'year': year,
+      'deviceToken': _device.token,
+    });
+    return ((result as Map)['added'] as num).toInt();
+  }
+
   /// 設定を更新する。管理者のみ（パスワードは送らない）。
   Future<Map<String, dynamic>> updateSettings(
     Map<String, dynamic> settings,

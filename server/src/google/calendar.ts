@@ -6,6 +6,8 @@ export interface CalendarEvent {
   /** yyyy/MM/dd HH:mm:ss (Asia/Tokyo)。 */
   date: string;
   name: string;
+  /** 複数日にまたがる終日予定の最終日（含む）。yyyy/MM/dd (Asia/Tokyo)。1日だけの予定には付かない。 */
+  endDate?: string;
 }
 
 export interface CalendarClient {
@@ -23,6 +25,20 @@ function eventStartDate(event: calendar_v3.Schema$Event): Date | null {
     return parseJstDateTime(`${event.start.date.replace(/-/g, '/')} 00:00:00`);
   }
   return null;
+}
+
+/** 終日予定の最終日（含む）。Google は終了日を「翌日」（排他的）で返す。1日だけの予定は null。 */
+function eventLastDay(event: calendar_v3.Schema$Event): string | null {
+  if (!event.start?.date || !event.end?.date) {
+    return null;
+  }
+  const start = parseJstDateTime(`${event.start.date.replace(/-/g, '/')} 00:00:00`);
+  const endExclusive = parseJstDateTime(`${event.end.date.replace(/-/g, '/')} 00:00:00`);
+  const last = new Date(endExclusive.getTime() - 24 * 60 * 60 * 1000);
+  if (last.getTime() <= start.getTime()) {
+    return null;
+  }
+  return formatDateTimeJST(last).slice(0, 10);
 }
 
 type CalendarApi = Pick<calendar_v3.Calendar, 'events'>;
@@ -51,7 +67,12 @@ export function createCalendarClient(
           if (!startDate) {
             continue;
           }
-          events.push({ date: formatDateTimeJST(startDate), name: item.summary ?? '' });
+          const endDate = eventLastDay(item);
+          events.push({
+            date: formatDateTimeJST(startDate),
+            name: item.summary ?? '',
+            ...(endDate ? { endDate } : {}),
+          });
         }
 
         pageToken = response.data.nextPageToken ?? undefined;

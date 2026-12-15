@@ -49,6 +49,31 @@ describe('createCalendarClient.listEvents', () => {
     expect(events).toEqual([{ date: '2026/05/05 00:00:00', name: 'こどもの日' }]);
   });
 
+  it('adds the last day (inclusive) for a multi-day all-day event', async () => {
+    const eventsApi = makeEventsApi({
+      list: vi.fn(async () => ({
+        data: {
+          items: [
+            // Google の終日予定は終了日が「翌日」（排他的）。5/3〜5/5 の予定は end が 5/6。
+            { start: { date: '2026-05-03' }, end: { date: '2026-05-06' }, summary: 'GW' },
+            { start: { date: '2026-05-06' }, end: { date: '2026-05-07' }, summary: '1日だけ' },
+          ],
+        },
+      })),
+    });
+    const client = createCalendarClient(makeAuthStub(), { events: eventsApi } as any);
+
+    const events = await client.listEvents(
+      'cal-1',
+      new Date('2026-01-01T00:00:00Z'),
+      new Date('2027-01-01T00:00:00Z')
+    );
+    expect(events).toEqual([
+      { date: '2026/05/03 00:00:00', name: 'GW', endDate: '2026/05/05' },
+      { date: '2026/05/06 00:00:00', name: '1日だけ' },
+    ]);
+  });
+
   it('paginates through nextPageToken', async () => {
     const eventsApi = makeEventsApi({
       list: vi

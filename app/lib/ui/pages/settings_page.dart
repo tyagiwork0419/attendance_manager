@@ -5,6 +5,7 @@ import '../../services/attendance_service.dart';
 import '../../services/gas_client.dart';
 import '../components/invite_section.dart';
 import '../components/my_app_bar.dart';
+import '../components/holiday_section.dart';
 import '../components/shared_device_permission_section.dart';
 
 /// 管理者設定画面。
@@ -26,6 +27,14 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  /// 休日を変えたら、タイムカードの休日の色などに使う休日を取り直す。
+  /// 取れなくても設定は続けられるので、失敗は無視する。
+  Future<void> _refreshHolidays() async {
+    try {
+      await widget.attendanceService.getEvents();
+    } catch (_) {}
+  }
+
   late final TextEditingController _workHoursController;
   late final TextEditingController _minPasswordLengthController;
   late final TextEditingController _sessionHoursController;
@@ -300,6 +309,10 @@ class _SettingsPageState extends State<SettingsPage> {
                       helperText: '付与からこの年数で失効（未実装: 現在は設定値の保存のみ）'),
                   SharedDevicePermissionSection(
                     attendanceService: widget.attendanceService,
+                  ),
+                  HolidaySection(
+                    attendanceService: widget.attendanceService,
+                    onChanged: _refreshHolidays,
                   ),
                   InviteSection(
                     attendanceService: widget.attendanceService,

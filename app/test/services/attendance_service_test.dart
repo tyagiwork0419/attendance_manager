@@ -215,6 +215,66 @@ void main() {
     expect(post['remarks'], 'メモ');
   });
 
+  test('休日の一覧は年を送り、日付・名前・種別を返す', () async {
+    final _Fixture f = _Fixture((_) => [
+          {'date': '2026/01/01', 'name': '元日', 'kind': 'national'},
+          {'date': '2026/08/13', 'name': 'お盆', 'kind': 'company'},
+        ]);
+
+    final List<Map<String, dynamic>> list = await f.service.getHolidayList(2026);
+
+    expect(f.sent.single['action'], 'getHolidayList');
+    expect(f.sent.single['year'], 2026);
+    expect(f.sent.single['deviceToken'], 'device-token');
+    expect(f.sent.single.containsKey('password'), false);
+    expect(list.map((e) => e['name']), ['元日', 'お盆']);
+  });
+
+  test('会社の休日の追加は、開始日・終了日・休日の名前を送り、追加した件数を返す', () async {
+    final _Fixture f = _Fixture((_) => {'added': 3});
+
+    final int added = await f.service.addCompanyHolidays(
+        startDate: '2026/05/03', endDate: '2026/05/05', name: 'ゴールデンウィーク');
+
+    expect(added, 3);
+    expect(f.sent.single['action'], 'addCompanyHolidays');
+    expect(f.sent.single['startDate'], '2026/05/03');
+    expect(f.sent.single['endDate'], '2026/05/05');
+    // name は管理者の確認用の項目なので、休日の名前は holidayName で送る。
+    expect(f.sent.single['holidayName'], 'ゴールデンウィーク');
+    expect(f.sent.single.containsKey('name'), false);
+    expect(f.sent.single.containsKey('password'), false);
+  });
+
+  test('終了日が無いときは endDate を送らない', () async {
+    final _Fixture f = _Fixture((_) => {'added': 1});
+
+    await f.service.addCompanyHolidays(startDate: '2026/12/31', name: '大晦日');
+
+    expect(f.sent.single.containsKey('endDate'), false);
+  });
+
+  test('休日の削除は日付と種別を送る', () async {
+    final _Fixture f = _Fixture((_) => {'removed': true});
+
+    final bool removed = await f.service.deleteHoliday('2026/08/13', 'company');
+
+    expect(removed, true);
+    expect(f.sent.single['action'], 'deleteHoliday');
+    expect(f.sent.single['date'], '2026/08/13');
+    expect(f.sent.single['kind'], 'company');
+  });
+
+  test('祝日の取り込み直しは年を送り、追加した件数を返す', () async {
+    final _Fixture f = _Fixture((_) => {'added': 2});
+
+    final int added = await f.service.importNationalHolidays(2027);
+
+    expect(added, 2);
+    expect(f.sent.single['action'], 'importNationalHolidays');
+    expect(f.sent.single['year'], 2027);
+  });
+
   test('共有端末にすると、端末の名義が共有（なし）になる', () async {
     final _Fixture f = _Fixture((_) => {'user': '', 'shared': true});
     expect(f.service.deviceUser, '山田');
