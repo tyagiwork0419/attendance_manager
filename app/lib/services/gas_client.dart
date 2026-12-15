@@ -33,6 +33,9 @@ class GasClient {
   /// 本人確認用の短命セッション。他人のタイムカードを開くときだけ使う。
   String? _sessionToken;
 
+  /// 本人確認したユーザーが管理者か。サーバーがログイン時に返す。表示の切り替えにだけ使う。
+  bool _sessionIsAdmin = false;
+
   final http.Client _http;
 
   /// [httpClient] はテストで通信を差し替えるためのもの。
@@ -46,8 +49,11 @@ class GasClient {
   /// この端末の名義。共有端末なら null。
   String? get deviceUser => _device.user;
 
+  bool get isSessionAdmin => _sessionIsAdmin;
+
   void clearSession() {
     _sessionToken = null;
+    _sessionIsAdmin = false;
   }
 
   /// CORS プリフライト(OPTIONS)を避けるため text/plain で送る。
@@ -104,7 +110,9 @@ class GasClient {
         'name': name,
         'password': password,
       });
-      _sessionToken = (result as Map<String, dynamic>)['token'] as String;
+      final Map<String, dynamic> map = result as Map<String, dynamic>;
+      _sessionToken = map['token'] as String;
+      _sessionIsAdmin = map['isAdmin'] == true;
       return true;
     } on GasException catch (e) {
       if (e.code == 'invalid_credentials') {
@@ -191,6 +199,17 @@ class GasClient {
       }
       rethrow;
     }
+  }
+
+  /// この端末の持ち主（共有端末なら空）と、その人が管理者かどうか。
+  ///
+  /// 「設定」メニューを出すかの表示にだけ使う。権限の判定はサーバーが行う。
+  Future<Map<String, dynamic>> getDeviceInfo() async {
+    final dynamic result = await _send({
+      'action': 'getDeviceInfo',
+      'deviceToken': _device.token,
+    });
+    return result as Map<String, dynamic>;
   }
 
   /// 管理者設定画面を開く。管理者(role=admin)のパスワードでのみ通る。
@@ -281,7 +300,7 @@ class GasClient {
   /// 端末登録を解除する。サーバー側で revoke された場合にも使う。
   void clearDevice() {
     _device.clear();
-    _sessionToken = null;
+    clearSession();
   }
 
   /// データ操作を呼び出す。戻り値は既存の呼び出し側に合わせて JSON 文字列。

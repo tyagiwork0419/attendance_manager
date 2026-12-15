@@ -81,6 +81,14 @@ class AttendanceService {
     _gasClient.clearSession();
   }
 
+  /// 本人確認したユーザーが管理者か（直近の [login] の結果）。
+  bool get isSessionAdmin => _gasClient.isSessionAdmin;
+
+  /// この端末の持ち主と、その人が管理者かどうか。
+  Future<Map<String, dynamic>> getDeviceInfo() {
+    return _gasClient.getDeviceInfo();
+  }
+
   String getSheetId(DateTime dateTime) {
     return '${dateTime.year}年';
   }

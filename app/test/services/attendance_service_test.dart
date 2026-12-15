@@ -137,6 +137,35 @@ void main() {
     expect(f.sent.single['name'], '八木');
   });
 
+  test('ログインに成功すると、サーバーが返した管理者かどうかを覚え、解除すると戻す', () async {
+    bool isAdmin = true;
+    final _Fixture f = _Fixture(
+        (_) => {'token': 'session-token', 'name': '八木', 'isAdmin': isAdmin});
+
+    expect(f.service.isSessionAdmin, false);
+
+    expect(await f.service.login('八木', '111111'), true);
+    expect(f.service.isSessionAdmin, true);
+
+    f.service.logout();
+    expect(f.service.isSessionAdmin, false);
+
+    isAdmin = false;
+    await f.service.login('大滝', '222222');
+    expect(f.service.isSessionAdmin, false);
+  });
+
+  test('端末の持ち主と管理者かどうかは、端末トークンだけで取得できる', () async {
+    final _Fixture f = _Fixture((_) => {'user': '八木', 'isAdmin': true});
+
+    final Map<String, dynamic> info = await f.service.getDeviceInfo();
+
+    expect(info['user'], '八木');
+    expect(info['isAdmin'], true);
+    expect(f.sent.single['action'], 'getDeviceInfo');
+    expect(f.sent.single['deviceToken'], 'device-token');
+  });
+
   test('登録解除された端末のエラーでは端末登録を破棄する', () async {
     final http.Client client = MockClient((_) async => _json({
           'ok': false,

@@ -334,6 +334,22 @@ describe('dispatch: account actions', () => {
     expect(result).toMatchObject({ ok: false, code: 'admin_required' });
   });
 
+  it('getDeviceInfo requires a registered device token', async () => {
+    const result = await dispatch(
+      JSON.stringify({ action: 'getDeviceInfo', deviceToken: 'not-registered' }),
+      makeServices()
+    );
+    expect(result).toMatchObject({ ok: false, code: 'device_unauthorized' });
+  });
+
+  it('getDeviceInfo returns the owner and whether the owner is an admin', async () => {
+    const result = await dispatch(
+      JSON.stringify({ action: 'getDeviceInfo', deviceToken: token }),
+      servicesWithDevice() // 端末の持ち主は管理者の八木
+    );
+    expect(result).toEqual({ ok: true, result: { user: '八木', isAdmin: true } });
+  });
+
   it('shared-device permission actions require a registered device token', async () => {
     for (const action of ['getSharedDevicePermissions', 'setSharedDevicePermission']) {
       const result = await dispatch(

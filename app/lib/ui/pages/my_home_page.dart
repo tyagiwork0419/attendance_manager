@@ -81,6 +81,12 @@ class _MyHomePageState extends State<MyHomePage> {
   /// ログインしている間は、その人の自分の画面になる。
   String? _loggedInName;
 
+  /// 端末の持ち主が管理者か。個人端末で起動時にサーバーから取る。
+  bool _ownerIsAdmin = false;
+
+  /// メニューからログインした人が管理者か。ログイン時にサーバーが返した値。
+  bool _loggedInIsAdmin = false;
+
   /// 個人端末でメニューからログアウトしたか。画面上の状態だけで、保存しない。
   /// ログアウトすると、端末の登録はそのまま、画面だけ共有端末と同じ動きになる。
   bool _loggedOut = false;
@@ -146,7 +152,27 @@ class _MyHomePageState extends State<MyHomePage> {
     });
 
     _loadUserNames();
+    _loadOwnerRole();
     _getByDateTime(_selectedDate).whenComplete(hideSplash);
+  }
+
+  /// 個人端末の持ち主が管理者かを取得する。「設定」メニューを出すかの表示にだけ使うので、
+  /// 取れなくても何も出さず、管理者でない扱いのままにする。
+  Future<void> _loadOwnerRole() async {
+    if (!_isPersonalDevice) {
+      return;
+    }
+    try {
+      final Map<String, dynamic> info = await _attendanceService.getDeviceInfo();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _ownerIsAdmin = info['isAdmin'] == true;
+      });
+    } catch (_) {
+      // 表示用の情報なので、失敗しても画面は止めない。
+    }
   }
 
   Future<void> _loadUserNames() async {
@@ -401,6 +427,7 @@ class _MyHomePageState extends State<MyHomePage> {
 
     setState(() {
       _loggedInName = result;
+      _loggedInIsAdmin = _attendanceService.isSessionAdmin;
     });
   }
 
@@ -410,6 +437,7 @@ class _MyHomePageState extends State<MyHomePage> {
     _attendanceService.logout();
     setState(() {
       _loggedInName = null;
+      _loggedInIsAdmin = false;
       _loggedOut = true;
     });
   }
@@ -422,7 +450,7 @@ class _MyHomePageState extends State<MyHomePage> {
           return AdminLoginDialog(
             attendanceService: _attendanceService,
             userNames: _userNames,
-            initialName: _attendanceService.deviceUser,
+            initialName: _viewName,
           );
         });
 
@@ -704,7 +732,12 @@ class _MyHomePageState extends State<MyHomePage> {
                     : (_viewName == null ? 'ログイン' : 'ログアウト'),
                 loggedIn: _viewName != null,
                 userLabel: _viewName,
-                showDeviceSettings: !_isPersonalDevice)
+                showDeviceSettings: !_isPersonalDevice,
+                showSettings: canOpenSettings(
+                    viewName: _viewName,
+                    loggedInName: _loggedInName,
+                    ownerIsAdmin: _ownerIsAdmin,
+                    loggedInIsAdmin: _loggedInIsAdmin))
             .appBar(context),
         body: SingleChildScrollView(
             child: Padding(

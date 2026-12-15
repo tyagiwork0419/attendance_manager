@@ -1,13 +1,15 @@
 import { signSessionToken, timingSafeEqualString } from '../crypto.js';
 import type { SheetsClient } from '../google/sheets.js';
 import { loadSettings } from '../settings.js';
-import { loadUserRecord } from '../users.js';
+import { isAdmin, loadUserRecord } from '../users.js';
 import { fail, ok, type ActionResult } from '../result.js';
 
 export interface LoginResult {
   token: string;
   name: string;
   expiresIn: number;
+  /** 管理者か。アプリが「設定」メニューを出すかの表示にだけ使う。 */
+  isAdmin: boolean;
 }
 
 export async function login(
@@ -36,5 +38,5 @@ export async function login(
   const settings = await loadSettings(client);
   const token = signSessionToken({ name, ttlSeconds: settings.sessionTtlSeconds }, sessionSecret);
 
-  return ok({ token, name, expiresIn: settings.sessionTtlSeconds });
+  return ok({ token, name, expiresIn: settings.sessionTtlSeconds, isAdmin: isAdmin(record) });
 }

@@ -36,6 +36,19 @@ describe('login', () => {
     expect(verifySessionToken(result.result.token, secret)).toEqual({ name: '八木' });
   });
 
+  it('tells the client whether the user is an admin', async () => {
+    const client = makeClient([
+      ['name', 'password', 'role'],
+      ['八木', '111111', 'admin'],
+      ['大滝', '222222', ''],
+    ]);
+    const admin = await login(client, secret, { name: '八木', password: '111111' });
+    const ordinary = await login(client, secret, { name: '大滝', password: '222222' });
+
+    expect(admin.ok && admin.result.isAdmin).toBe(true);
+    expect(ordinary.ok && ordinary.result.isAdmin).toBe(false);
+  });
+
   it('rejects a wrong password with invalid_credentials', async () => {
     const client = makeClient(USERS);
     const result = await login(client, secret, { name: '八木', password: 'wrong' });

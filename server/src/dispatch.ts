@@ -14,6 +14,7 @@ import { registerDevice } from './actions/registerDevice.js';
 import { updateDeviceOwner } from './actions/updateDeviceOwner.js';
 import { getAdminSettings, updateSettingsAction } from './actions/adminSettings.js';
 import { getInviteCredentials } from './actions/getInviteCredentials.js';
+import { getDeviceInfo } from './actions/getDeviceInfo.js';
 import {
   getSharedDevicePermissions,
   setSharedDevicePermission,
@@ -32,7 +33,7 @@ import { fail, ok, type ActionResult } from './result.js';
 const PUBLIC_ACTIONS = ['getUsers', 'registerDevice', 'login'];
 
 /** 登録済み端末からのみ実行できる操作。 */
-const DEVICE_ACTIONS = ['getEvents', 'selectByDate', 'insertRows', 'updateById', 'listYears', 'getSettings'];
+const DEVICE_ACTIONS = ['getDeviceInfo', 'getEvents', 'selectByDate', 'insertRows', 'updateById', 'listYears', 'getSettings'];
 
 /** 端末トークンに加えて「本人であること」まで必要な操作。 */
 const PERSONAL_ACTIONS = ['selectByName', 'selectByNameForYear'];
@@ -143,6 +144,10 @@ export async function dispatch(rawBody: string, services: DispatchServices): Pro
     }
     if (action === 'setSharedDevicePermission') {
       return await setSharedDevicePermission(services.usersClient, untypedBody);
+    }
+
+    if (action === 'getDeviceInfo') {
+      return ok(await getDeviceInfo(services.usersClient, device));
     }
 
     if (isPersonalAction) {

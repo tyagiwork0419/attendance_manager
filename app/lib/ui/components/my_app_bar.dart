@@ -26,6 +26,9 @@ class MyAppBar {
   /// 「端末の設定」を出すか。個人端末では出さない。
   final bool showDeviceSettings;
 
+  /// 「設定」を出すか。管理者のときだけ出す。
+  final bool showSettings;
+
   /// ログイン中の人の名前。右上に表示する。null なら出さない。
   final String? userLabel;
 
@@ -36,6 +39,7 @@ class MyAppBar {
       this.loginLabel,
       this.loggedIn = false,
       this.showDeviceSettings = true,
+      this.showSettings = true,
       this.userLabel});
 
   AppBar appBar(BuildContext context) {
@@ -79,10 +83,11 @@ class MyAppBar {
                   value: AppBarMenu.deviceSettings,
                   child: Text('端末の設定'),
                 ),
-              const PopupMenuItem(
-                value: AppBarMenu.settings,
-                child: Text('設定'),
-              ),
+              if (showSettings)
+                const PopupMenuItem(
+                  value: AppBarMenu.settings,
+                  child: Text('設定'),
+                ),
             ],
           ),
       ],

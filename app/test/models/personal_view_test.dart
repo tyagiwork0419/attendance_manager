@@ -50,6 +50,43 @@ void main() {
     });
   });
 
+  group('canOpenSettings', () {
+    test('自分の画面の人が管理者のときだけ出す（端末の持ち主）', () {
+      expect(
+          canOpenSettings(viewName: '八木', ownerIsAdmin: true), isTrue);
+      expect(
+          canOpenSettings(viewName: '大滝', ownerIsAdmin: false), isFalse);
+    });
+
+    test('ログインした人の画面では、ログインした人が管理者かで決める', () {
+      expect(
+          canOpenSettings(
+              viewName: '八木', loggedInName: '八木', loggedInIsAdmin: true),
+          isTrue);
+      expect(
+          canOpenSettings(
+              viewName: '大滝', loggedInName: '大滝', loggedInIsAdmin: false),
+          isFalse);
+    });
+
+    test('持ち主が管理者でも、一般の人がログインしている間は出さない', () {
+      expect(
+          canOpenSettings(
+              viewName: '大滝',
+              loggedInName: '大滝',
+              ownerIsAdmin: true,
+              loggedInIsAdmin: false),
+          isFalse);
+    });
+
+    test('全員の画面（誰も自分の画面にいない）では出さない', () {
+      expect(
+          canOpenSettings(
+              viewName: null, ownerIsAdmin: true, loggedInIsAdmin: true),
+          isFalse);
+    });
+  });
+
   group('canShowLoginButton', () {
     test('個人端末でログアウト中（全員の画面）だけ出す', () {
       expect(canShowLoginButton(deviceUser: '山田', viewName: null), isTrue);

@@ -38,3 +38,19 @@ bool canPunch({String? deviceUser, String? viewName}) {
 bool canShowLoginButton({String? deviceUser, String? viewName}) {
   return deviceUser != null && viewName == null;
 }
+
+/// メニューに「設定」を出すか。自分の画面の人が管理者のときだけ。
+///
+/// 持ち主の画面なら [ownerIsAdmin]、メニューからログインした人の画面なら
+/// [loggedInIsAdmin] で決める。表示の切り替えだけで、権限の判定はサーバーが行う。
+bool canOpenSettings({
+  String? viewName,
+  String? loggedInName,
+  bool ownerIsAdmin = false,
+  bool loggedInIsAdmin = false,
+}) {
+  if (viewName == null) {
+    return false;
+  }
+  return loggedInName != null ? loggedInIsAdmin : ownerIsAdmin;
+}
