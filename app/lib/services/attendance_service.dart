@@ -258,6 +258,24 @@ class AttendanceService {
     return _gasClient.getInviteCredentials(name, password, target);
   }
 
+  /// 共有端末の権限の一覧。管理者でなければ [GasException] を投げる。
+  Future<List<Map<String, dynamic>>> getSharedDevicePermissions(
+    String name,
+    String password,
+  ) {
+    return _gasClient.getSharedDevicePermissions(name, password);
+  }
+
+  /// 共有端末の権限を付与・解除する。管理者でなければ [GasException] を投げる。
+  Future<Map<String, dynamic>> setSharedDevicePermission(
+    String name,
+    String password,
+    String target,
+    bool allowed,
+  ) {
+    return _gasClient.setSharedDevicePermission(name, password, target, allowed);
+  }
+
   /// 設定を保存する。管理者でなければ [GasException] を投げる。
   Future<Map<String, dynamic>> updateSettings(
     String name,

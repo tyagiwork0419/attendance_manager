@@ -37,6 +37,31 @@ void main() {
     });
   });
 
+  group('canPunch', () {
+    test('共有端末は、全員の画面でも打刻できる', () {
+      expect(canPunch(deviceUser: null, viewName: null), isTrue);
+      expect(canPunch(deviceUser: null, viewName: '佐藤'), isTrue);
+    });
+
+    test('個人端末は、自分の画面のときだけ打刻できる', () {
+      expect(canPunch(deviceUser: '山田', viewName: '山田'), isTrue);
+      expect(canPunch(deviceUser: '山田', viewName: '佐藤'), isTrue);
+      expect(canPunch(deviceUser: '山田', viewName: null), isFalse);
+    });
+  });
+
+  group('canShowLoginButton', () {
+    test('個人端末でログアウト中（全員の画面）だけ出す', () {
+      expect(canShowLoginButton(deviceUser: '山田', viewName: null), isTrue);
+    });
+
+    test('自分の画面や共有端末では出さない', () {
+      expect(canShowLoginButton(deviceUser: '山田', viewName: '山田'), isFalse);
+      expect(canShowLoginButton(deviceUser: null, viewName: null), isFalse);
+      expect(canShowLoginButton(deviceUser: null, viewName: '佐藤'), isFalse);
+    });
+  });
+
   group('filterByName', () {
     final List<AttendData> data = [
       AttendData('山田', AttendType.clockIn, DateTime(2026, 12, 15, 9)),

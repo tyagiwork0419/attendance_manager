@@ -67,10 +67,28 @@ describe('registerDevice', () => {
     });
     expect(result).toEqual({
       ok: false,
-      error: '共有端末への登録は管理者のみ行えます',
+      error: '共有端末への登録は権限のある人のみ行えます',
       code: 'admin_required',
     });
     expect(client.appendValues).not.toHaveBeenCalled();
+  });
+
+  it('allows an ordinary user granted the shared_device permission to register a shared device', async () => {
+    const client = makeClient([
+      ['name', 'password', 'role', 'shared_device'],
+      ['八木', '111111', 'admin', ''],
+      ['大滝', '222222', '', 'TRUE'],
+    ]);
+    const result = await registerDevice(client, {
+      name: '大滝',
+      password: '222222',
+      label: '',
+      shared: true,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.result.shared).toBe(true);
+    expect(result.result.user).toBe('');
   });
 
   it('rejects an incorrect password', async () => {

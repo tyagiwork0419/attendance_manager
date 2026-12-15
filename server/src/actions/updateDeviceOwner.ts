@@ -1,7 +1,7 @@
 import { sha256Hex, timingSafeEqualString } from '../crypto.js';
 import { setDeviceOwner } from '../devices.js';
 import type { SheetsClient } from '../google/sheets.js';
-import { isAdmin, loadUserRecord } from '../users.js';
+import { canUseSharedDevice, loadUserRecord } from '../users.js';
 import { fail, ok, type ActionResult } from '../result.js';
 
 export interface UpdateDeviceOwnerResult {
@@ -15,7 +15,7 @@ export interface UpdateDeviceOwnerResult {
  * 名義を変えるとその人のタイムカードをパスワードなしで開けるようになるため、
  * 必ずその人のパスワードで本人確認する。共有端末に戻す場合も同じ確認を通す。
  *
- * 共有端末への切り替え（shared: true）はさらに管理者のみ許可する。
+ * 共有端末への切り替え（shared: true）はさらに、管理者か、共有端末の権限を付与された人のみ許可する。
  * 個人名義に戻す（shared: false）のは本人確認さえ取れれば誰でもできる。
  */
 export async function updateDeviceOwner(
@@ -36,8 +36,8 @@ export async function updateDeviceOwner(
     return fail('名前またはパスワードが違います', 'invalid_credentials');
   }
 
-  if (shared && !isAdmin(record)) {
-    return fail('共有端末への変更は管理者のみ行えます', 'admin_required');
+  if (shared && !canUseSharedDevice(record)) {
+    return fail('共有端末への変更は権限のある人のみ行えます', 'admin_required');
   }
 
   const deviceToken = typeof args.deviceToken === 'string' ? args.deviceToken : '';

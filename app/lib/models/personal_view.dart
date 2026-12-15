@@ -26,3 +26,15 @@ List<AttendData> filterByName(List<AttendData> data, String? name) {
   }
   return data.where((AttendData d) => d.name == name).toList();
 }
+
+/// 打刻ボタンを出すか。共有端末は常に出す。個人端末は自分の画面のときだけで、
+/// ログアウトして全員の画面になっているときは、他人の分を入力できないよう出さない。
+bool canPunch({String? deviceUser, String? viewName}) {
+  return deviceUser == null || viewName != null;
+}
+
+/// 打刻ボタンの代わりに、大きな「ログイン」ボタンを出すか。
+/// 個人端末でログアウト中（全員の画面）のときだけ。
+bool canShowLoginButton({String? deviceUser, String? viewName}) {
+  return deviceUser != null && viewName == null;
+}

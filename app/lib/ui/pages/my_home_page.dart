@@ -648,6 +648,23 @@ class _MyHomePageState extends State<MyHomePage> {
     _handleError(error);
   }
 
+  /// 個人端末でログアウト中に、打刻ボタンの代わりに出す大きなログインボタン。
+  Widget _bigLoginButton() {
+    return Padding(
+        padding: Constants.allPadding,
+        child: SizedBox(
+            width: double.infinity,
+            height: 64,
+            child: ElevatedButton(
+                onPressed: _login,
+                child: Text('ログイン',
+                    style: TextStyle(
+                        fontSize: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.fontSize)))));
+  }
+
   Widget _nameButtons() {
     TextStyle? choiceTextStyle = Theme.of(context).textTheme.headlineSmall;
     return Column(children: [
@@ -723,7 +740,13 @@ class _MyHomePageState extends State<MyHomePage> {
                             isLoading: _isLoading)))),
             //_buttons(),
             // 名前一覧の取得前は打刻対象が確定しないため操作ボタンを出さない。
-            if (_userNames.isNotEmpty || _viewName != null)
+            if (canShowLoginButton(
+                deviceUser: _attendanceService.deviceUser, viewName: _viewName))
+              _bigLoginButton()
+            else if (canPunch(
+                    deviceUser: _attendanceService.deviceUser,
+                    viewName: _viewName) &&
+                (_userNames.isNotEmpty || _viewName != null))
               CommandButtons(_attendanceService, _chooseName, dateTime,
                   dataList: _dataList,
                   onPickDate: _onPickDate,

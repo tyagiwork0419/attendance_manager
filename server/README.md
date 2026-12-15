@@ -17,7 +17,7 @@ server/
 │   ├── dispatch.ts        action のディスパッチ本体（doPost 相当）
 │   ├── config.ts          定数・環境変数
 │   ├── crypto.ts          ハッシュ・タイミングセーフ比較・セッショントークン
-│   ├── users.ts           users シート
+│   ├── users.ts           users シート（name / password / role / shared_device 列）
 │   ├── devices.ts         devices シート（端末トークン）
 │   ├── settings.ts        settings シート（管理者設定）
 │   ├── attendance.ts      打刻データCRUD・年ファイル/月シート解決

@@ -333,6 +333,38 @@ describe('dispatch: account actions', () => {
     );
     expect(result).toMatchObject({ ok: false, code: 'admin_required' });
   });
+
+  it('shared-device permission actions require a registered device token', async () => {
+    for (const action of ['getSharedDevicePermissions', 'setSharedDevicePermission']) {
+      const result = await dispatch(
+        JSON.stringify({
+          action,
+          deviceToken: 'not-registered',
+          name: '八木',
+          password: '111111',
+          target: '大滝',
+          allowed: true,
+        }),
+        makeServices()
+      );
+      expect(result).toMatchObject({ ok: false, code: 'device_unauthorized' });
+    }
+  });
+
+  it('routes setSharedDevicePermission to the admin-gated handler', async () => {
+    const result = await dispatch(
+      JSON.stringify({
+        action: 'setSharedDevicePermission',
+        deviceToken: token,
+        name: '大滝', // not an admin
+        password: '222222',
+        target: '大滝',
+        allowed: true,
+      }),
+      servicesWithDevice()
+    );
+    expect(result).toMatchObject({ ok: false, code: 'admin_required' });
+  });
 });
 
 describe('dispatch: unexpected errors', () => {

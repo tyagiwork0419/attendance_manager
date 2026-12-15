@@ -14,6 +14,10 @@ import { registerDevice } from './actions/registerDevice.js';
 import { updateDeviceOwner } from './actions/updateDeviceOwner.js';
 import { getAdminSettings, updateSettingsAction } from './actions/adminSettings.js';
 import { getInviteCredentials } from './actions/getInviteCredentials.js';
+import {
+  getSharedDevicePermissions,
+  setSharedDevicePermission,
+} from './actions/sharedDevicePermission.js';
 import { getEventsAction } from './actions/getEvents.js';
 import {
   insertRowsAction,
@@ -34,7 +38,7 @@ const DEVICE_ACTIONS = ['getEvents', 'selectByDate', 'insertRows', 'updateById',
 const PERSONAL_ACTIONS = ['selectByName', 'selectByNameForYear'];
 
 /** 端末トークンに加えて、現在のパスワードによる本人確認を行う操作。 */
-const ACCOUNT_ACTIONS = ['changePassword', 'updateDeviceOwner', 'getAdminSettings', 'updateSettings', 'getInviteCredentials'];
+const ACCOUNT_ACTIONS = ['changePassword', 'updateDeviceOwner', 'getAdminSettings', 'updateSettings', 'getInviteCredentials', 'getSharedDevicePermissions', 'setSharedDevicePermission'];
 
 export interface DispatchServices {
   usersClient: SheetsClient;
@@ -133,6 +137,12 @@ export async function dispatch(rawBody: string, services: DispatchServices): Pro
     }
     if (action === 'getInviteCredentials') {
       return await getInviteCredentials(services.usersClient, untypedBody);
+    }
+    if (action === 'getSharedDevicePermissions') {
+      return await getSharedDevicePermissions(services.usersClient, untypedBody);
+    }
+    if (action === 'setSharedDevicePermission') {
+      return await setSharedDevicePermission(services.usersClient, untypedBody);
     }
 
     if (isPersonalAction) {

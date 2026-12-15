@@ -64,10 +64,32 @@ describe('updateDeviceOwner', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: '共有端末への変更は管理者のみ行えます',
+      error: '共有端末への変更は権限のある人のみ行えます',
       code: 'admin_required',
     });
     expect(client.batchUpdateValues).not.toHaveBeenCalled();
+  });
+
+  it('allows an ordinary user granted the shared_device permission to switch a device to shared', async () => {
+    const token = 'abc';
+    const hash = sha256Hex(token);
+    const client = makeClient(
+      [
+        ['name', 'password', 'role', 'shared_device'],
+        ['八木', '111111', 'admin', ''],
+        ['大滝', '222222', '', 'TRUE'],
+      ],
+      [DEVICE_HEADER, [hash, '大滝', '', '', '', 'FALSE']]
+    );
+
+    const result = await updateDeviceOwner(client, {
+      name: '大滝',
+      password: '222222',
+      shared: true,
+      deviceToken: token,
+    });
+
+    expect(result).toEqual({ ok: true, result: { user: '', shared: true } });
   });
 
   it('allows an admin to switch a device to shared', async () => {

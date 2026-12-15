@@ -228,6 +228,40 @@ class GasClient {
     return result as Map<String, dynamic>;
   }
 
+  /// 共有端末の権限の一覧（名前・管理者か・権限の有無）。管理者のみ。
+  Future<List<Map<String, dynamic>>> getSharedDevicePermissions(
+    String name,
+    String password,
+  ) async {
+    final dynamic result = await _send({
+      'action': 'getSharedDevicePermissions',
+      'name': name,
+      'password': password,
+      'deviceToken': _device.token,
+    });
+    return (result as List)
+        .map((dynamic e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  }
+
+  /// ユーザーに共有端末の権限を付与・解除する。管理者のみ。
+  Future<Map<String, dynamic>> setSharedDevicePermission(
+    String name,
+    String password,
+    String target,
+    bool allowed,
+  ) async {
+    final dynamic result = await _send({
+      'action': 'setSharedDevicePermission',
+      'name': name,
+      'password': password,
+      'target': target,
+      'allowed': allowed,
+      'deviceToken': _device.token,
+    });
+    return result as Map<String, dynamic>;
+  }
+
   /// 設定を更新する。管理者(role=admin)のパスワードでのみ通る。
   Future<Map<String, dynamic>> updateSettings(
     String name,

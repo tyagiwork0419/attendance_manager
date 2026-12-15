@@ -1,7 +1,7 @@
 import { generateDeviceToken, sha256Hex, timingSafeEqualString } from '../crypto.js';
 import { appendDevice } from '../devices.js';
 import type { SheetsClient } from '../google/sheets.js';
-import { isAdmin, loadUserRecord } from '../users.js';
+import { canUseSharedDevice, loadUserRecord } from '../users.js';
 import { fail, ok, type ActionResult } from '../result.js';
 
 export interface RegisterDeviceResult {
@@ -14,7 +14,7 @@ export interface RegisterDeviceResult {
  * 端末を登録する。登録には既存ユーザーのパスワードが必要。
  * 発行したトークンはこの応答でしか返さない（サーバーはハッシュしか保持しない）。
  *
- * 共有端末としての登録（shared: true）は管理者のみ許可する。
+ * 共有端末としての登録（shared: true）は、管理者か、共有端末の権限を付与された人のみ許可する。
  * 個人名義での登録（shared: false）は誰でもできる。
  */
 export async function registerDevice(
@@ -35,8 +35,8 @@ export async function registerDevice(
   }
 
   const shared = args.shared === true;
-  if (shared && !isAdmin(record)) {
-    return fail('共有端末への登録は管理者のみ行えます', 'admin_required');
+  if (shared && !canUseSharedDevice(record)) {
+    return fail('共有端末への登録は権限のある人のみ行えます', 'admin_required');
   }
 
   const token = generateDeviceToken();

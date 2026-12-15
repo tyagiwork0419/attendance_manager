@@ -107,6 +107,36 @@ void main() {
     expect(f.sent.single['deviceToken'], 'device-token');
   });
 
+  test('共有端末の権限の一覧は管理者の認証情報を送る', () async {
+    final _Fixture f = _Fixture((_) => [
+          {'name': '八木', 'isAdmin': true, 'canShare': false},
+          {'name': '大滝', 'isAdmin': false, 'canShare': true},
+        ]);
+
+    final List<Map<String, dynamic>> result =
+        await f.service.getSharedDevicePermissions('八木', '111111');
+
+    expect(result.length, 2);
+    expect(result[1]['name'], '大滝');
+    expect(result[1]['canShare'], true);
+    expect(f.sent.single['action'], 'getSharedDevicePermissions');
+    expect(f.sent.single['name'], '八木');
+    expect(f.sent.single['password'], '111111');
+    expect(f.sent.single['deviceToken'], 'device-token');
+  });
+
+  test('共有端末の権限の付与は対象者と allowed を送る', () async {
+    final _Fixture f =
+        _Fixture((_) => {'name': '大滝', 'canShare': true});
+
+    await f.service.setSharedDevicePermission('八木', '111111', '大滝', true);
+
+    expect(f.sent.single['action'], 'setSharedDevicePermission');
+    expect(f.sent.single['target'], '大滝');
+    expect(f.sent.single['allowed'], true);
+    expect(f.sent.single['name'], '八木');
+  });
+
   test('登録解除された端末のエラーでは端末登録を破棄する', () async {
     final http.Client client = MockClient((_) async => _json({
           'ok': false,
