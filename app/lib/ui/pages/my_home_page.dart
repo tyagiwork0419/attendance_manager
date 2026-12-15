@@ -77,17 +77,13 @@ class _MyHomePageState extends State<MyHomePage> {
 
   int _choiceIndex = 0;
 
-  /// 個人名義の端末で、自分の分だけを表示しているか。既定はこちら。
-  /// メニューから全員の画面（従来の画面）に切り替えられる。
-  late bool _showOwnView;
-
   /// 共有端末でメニューからログインした人。画面上の状態だけで、保存しない。
   /// ログインしている間は、その人の自分の画面になる。
   String? _loggedInName;
 
   /// 自分の画面の対象者。全員の画面なら null。
   String? get _viewName => personalViewName(
-      deviceUser: _showOwnView ? _attendanceService.deviceUser : null,
+      deviceUser: _attendanceService.deviceUser,
       loggedInName: _loggedInName,
       fixedName: widget.fixedName);
 
@@ -129,8 +125,6 @@ class _MyHomePageState extends State<MyHomePage> {
     _clockDate = now;
     _selectedDate = widget.initialDate ?? now;
     _isLoading = false;
-    _showOwnView = canToggleOwnView(
-        deviceUser: _attendanceService.deviceUser, fixedName: widget.fixedName);
 
     Timer.periodic(Constants.wait100Milliseconds, (Timer timer) {
       DateTime now = DateTime.now();
@@ -356,11 +350,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
   Future<void> _onMenuSelected(AppBarMenu item) async {
     switch (item) {
-      case AppBarMenu.switchView:
-        setState(() {
-          _showOwnView = !_showOwnView;
-        });
-        break;
       case AppBarMenu.login:
         await _login();
         break;
@@ -680,11 +669,6 @@ class _MyHomePageState extends State<MyHomePage> {
                 title: widget.title,
                 version: Constants.version,
                 onMenuSelected: _onMenuSelected,
-                switchViewLabel: !canToggleOwnView(
-                        deviceUser: _attendanceService.deviceUser,
-                        fixedName: widget.fixedName)
-                    ? null
-                    : (_showOwnView ? '全員の画面に切り替え' : '自分の画面に切り替え'),
                 loginLabel: _isPersonalDevice || widget.fixedName != null
                     ? null
                     : (_loggedInName == null ? 'ログイン' : 'ログアウト'),

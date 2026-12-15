@@ -24,12 +24,6 @@ void main() {
       expect(personalViewName(deviceUser: '山田', fixedName: '佐藤'), isNull);
       expect(personalViewName(loggedInName: '佐藤', fixedName: '佐藤'), isNull);
     });
-
-    test('個人端末は自分の画面を切り替えられる。共有端末はログインが必要', () {
-      expect(canToggleOwnView(deviceUser: '山田'), isTrue);
-      expect(canToggleOwnView(), isFalse);
-      expect(canToggleOwnView(deviceUser: '山田', fixedName: '佐藤'), isFalse);
-    });
   });
 
   group('filterByName', () {

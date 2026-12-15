@@ -4,7 +4,6 @@ import '../../application/constants.dart';
 
 /// AppBar のメニュー項目。
 enum AppBarMenu {
-  switchView,
   login,
   logout,
   changePassword,
@@ -19,9 +18,6 @@ class MyAppBar {
   /// メニューを出す場合に指定する。null ならメニュー自体を表示しない。
   final void Function(AppBarMenu item)? onMenuSelected;
 
-  /// 表示切り替えの項目名。null なら項目自体を出さない（共有端末など）。
-  final String? switchViewLabel;
-
   /// 共有端末のログイン項目の名前。null なら項目自体を出さない（個人端末など）。
   /// [loggedIn] が true のときは、押すとログアウトになる。
   final String? loginLabel;
@@ -31,7 +27,6 @@ class MyAppBar {
       {required this.title,
       this.version,
       this.onMenuSelected,
-      this.switchViewLabel,
       this.loginLabel,
       this.loggedIn = false});
 
@@ -52,11 +47,6 @@ class MyAppBar {
             icon: const Icon(Icons.more_vert),
             onSelected: onMenuSelected,
             itemBuilder: (context) => [
-              if (switchViewLabel != null)
-                PopupMenuItem(
-                  value: AppBarMenu.switchView,
-                  child: Text(switchViewLabel!),
-                ),
               if (loginLabel != null)
                 PopupMenuItem(
                   value: loggedIn ? AppBarMenu.logout : AppBarMenu.login,

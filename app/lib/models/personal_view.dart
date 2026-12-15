@@ -16,13 +16,6 @@ String? personalViewName({
   return deviceUser ?? loggedInName;
 }
 
-/// 自分の画面と全員の画面を、メニューから切り替えられるか。
-///
-/// 個人端末だけが対象。共有端末は「ログイン」「ログアウト」で行き来する。
-bool canToggleOwnView({String? deviceUser, String? fixedName}) {
-  return deviceUser != null && fixedName == null;
-}
-
 /// [name] の分だけに絞る。null なら絞らず全員分を返す。
 List<AttendData> filterByName(List<AttendData> data, String? name) {
   if (name == null) {
