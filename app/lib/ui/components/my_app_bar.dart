@@ -26,13 +26,17 @@ class MyAppBar {
   /// 「端末の設定」を出すか。個人端末では出さない。
   final bool showDeviceSettings;
 
+  /// ログイン中の人の名前。右上に表示する。null なら出さない。
+  final String? userLabel;
+
   const MyAppBar(
       {required this.title,
       this.version,
       this.onMenuSelected,
       this.loginLabel,
       this.loggedIn = false,
-      this.showDeviceSettings = true});
+      this.showDeviceSettings = true,
+      this.userLabel});
 
   AppBar appBar(BuildContext context) {
     return AppBar(
@@ -40,6 +44,16 @@ class MyAppBar {
       // the App.build method, and use it to set our appbar title.
       title: Text(title),
       actions: [
+        if (userLabel != null)
+          Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Center(
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 140),
+                      child: Text('$userLabelさん',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 16))))),
         if (version != null)
           Padding(
               padding: EdgeInsets.only(right: onMenuSelected == null ? 30 : 8),

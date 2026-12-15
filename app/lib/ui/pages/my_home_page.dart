@@ -377,28 +377,30 @@ class _MyHomePageState extends State<MyHomePage> {
     }
   }
 
-  /// 共有端末で、選択中の名前としてログインし、その人の自分の画面にする。
+  /// ダイアログで名前を選んで本人確認し、その人の自分の画面にする。
+  ///
+  /// 最初に選ばれている名前は、端末の持ち主、共有端末なら名前ボタンの選択。
   Future<void> _login() async {
-    final String name = _chooseName;
-    if (name.isEmpty) {
+    if (_userNames.isEmpty) {
       return;
     }
 
-    final bool? ok = await showDialog<bool>(
+    final Object? result = await showDialog<Object?>(
         context: context,
         builder: (_) {
           return LoginDialog(
-            selectedName: name,
+            selectedName: _attendanceService.deviceUser ?? _chooseName,
+            userNames: _userNames,
             attendanceService: _attendanceService,
           );
         });
 
-    if (ok != true || !mounted) {
+    if (result is! String || !mounted) {
       return;
     }
 
     setState(() {
-      _loggedInName = name;
+      _loggedInName = result;
     });
   }
 
@@ -701,6 +703,7 @@ class _MyHomePageState extends State<MyHomePage> {
                     ? null
                     : (_viewName == null ? 'ログイン' : 'ログアウト'),
                 loggedIn: _viewName != null,
+                userLabel: _viewName,
                 showDeviceSettings: !_isPersonalDevice)
             .appBar(context),
         body: SingleChildScrollView(
@@ -755,7 +758,9 @@ class _MyHomePageState extends State<MyHomePage> {
                   onDeviceRevoked: widget.onDeviceRevoked),
             // 個人名義の端末、またはタイムカードから開いて打刻対象が
             // 固定されている場合は、選択ボタンは不要。
-            if (_activeDeviceUser == null &&
+            // 個人端末のログアウト中は、打刻しないので名前ボタンも要らない
+            // （ログインの名前はダイアログのドロップダウンで選ぶ）。
+            if (_attendanceService.deviceUser == null &&
                 widget.fixedName == null &&
                 _loggedInName == null)
               Padding(padding: Constants.allPadding, child: _nameButtons())

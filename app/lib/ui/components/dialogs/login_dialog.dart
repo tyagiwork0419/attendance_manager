@@ -4,13 +4,19 @@ import '../../../services/attendance_service.dart';
 import '../../../services/gas_client.dart';
 
 /// パスワード照合は GAS 側で行う。クライアントは正解のパスワードを持たない。
+///
+/// [userNames] を渡すと、名前をドロップダウンで選べる（最初は [selectedName]）。
+/// その場合、成功すると選んだ名前を返す。渡さなければ [selectedName] 固定で、
+/// 成功すると true を返す。キャンセルは null。
 class LoginDialog extends StatefulWidget {
   final String selectedName;
+  final List<String>? userNames;
   final AttendanceService attendanceService;
 
   const LoginDialog({
     super.key,
     required this.selectedName,
+    this.userNames,
     required this.attendanceService,
   });
 
@@ -22,8 +28,22 @@ class _LoginDialogState extends State<LoginDialog> {
   final TextStyle _errorStyle = const TextStyle(color: Colors.red);
   final TextEditingController _controller = TextEditingController();
 
+  late String _name;
   String? _errorMessage;
   bool _isVerifying = false;
+
+  bool get _canChooseName => (widget.userNames ?? const []).isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    // DropdownButtonFormField は items に無い値を渡すとアサーションで落ちる。
+    // 一覧に無い名前（シートから消えた人など）が来たら先頭にする。
+    final List<String> names = widget.userNames ?? const [];
+    _name = (names.isEmpty || names.contains(widget.selectedName))
+        ? widget.selectedName
+        : names.first;
+  }
 
   @override
   void dispose() {
@@ -43,7 +63,7 @@ class _LoginDialogState extends State<LoginDialog> {
 
     try {
       final bool result = await widget.attendanceService.login(
-        widget.selectedName,
+        _name,
         _controller.text,
       );
 
@@ -52,7 +72,7 @@ class _LoginDialogState extends State<LoginDialog> {
       }
 
       if (result) {
-        Navigator.of(context).pop(true);
+        Navigator.of(context).pop(_canChooseName ? _name : true);
         return;
       }
 
@@ -84,12 +104,29 @@ class _LoginDialogState extends State<LoginDialog> {
     return AlertDialog(
         title: const Text('パスワードを入力してください'),
         content: SizedBox(
-            height: 100,
+            height: _canChooseName ? 130 : 100,
             child:
                 Column(mainAxisAlignment: MainAxisAlignment.start, children: [
               if (_errorMessage != null)
                 Text(_errorMessage!, style: _errorStyle),
-              Row(children: [const Text('名前: '), Text(widget.selectedName)]),
+              if (_canChooseName)
+                SizedBox(
+                    width: 300,
+                    child: DropdownButtonFormField<String>(
+                      value: _name,
+                      decoration: const InputDecoration(labelText: '名前'),
+                      items: [
+                        for (final String name in widget.userNames!)
+                          DropdownMenuItem<String>(
+                              value: name, child: Text(name)),
+                      ],
+                      onChanged: _isVerifying
+                          ? null
+                          : (String? name) =>
+                              setState(() => _name = name ?? _name),
+                    ))
+              else
+                Row(children: [const Text('名前: '), Text(_name)]),
               SizedBox(
                   width: 300,
                   height: 50,
