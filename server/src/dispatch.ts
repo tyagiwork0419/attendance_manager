@@ -8,6 +8,7 @@ import { sha256Hex, verifySessionToken } from './crypto.js';
 import { listUserNames } from './users.js';
 import { loadSettings } from './settings.js';
 import { listYears } from './attendance.js';
+import { MonthSheetCache } from './monthSheetCache.js';
 import { login } from './actions/login.js';
 import { changePassword } from './actions/changePassword.js';
 import { registerDevice } from './actions/registerDevice.js';
@@ -57,7 +58,15 @@ export interface DispatchServices {
   sessionSecret: string;
   /** 内閣府の祝日を取得する。省略時は実際に通信する（テストで差し替える）。 */
   fetchNationalHolidays?: () => Promise<NationalHoliday[]>;
+  /** 年ファイルの検索結果を短時間覚える。省略すると毎回調べる（テストの既定）。 */
+  monthSheetCache?: MonthSheetCache;
 }
+
+/**
+ * 年ファイル・月シートの検索結果の覚え。createServices はリクエストごとに呼ばれるので、
+ * リクエストをまたいで（同じインスタンスが続く間）使えるよう、モジュールで 1 つ持つ。
+ */
+const sharedMonthSheetCache = new MonthSheetCache();
 
 /** 本番用のサービス一式を組み立てる。サービスアカウントの認証情報が必要。 */
 export function createServices(): DispatchServices {
@@ -68,6 +77,7 @@ export function createServices(): DispatchServices {
     calendar: createCalendarClient(auth),
     sheetsFactory: (spreadsheetId: string) => createSheetsClient(auth, spreadsheetId),
     sessionSecret: getSessionSecret(),
+    monthSheetCache: sharedMonthSheetCache,
   };
 }
 
@@ -231,19 +241,24 @@ async function invokeDataAction(
       );
     }
     case 'selectByDate':
-      return selectByDateAction(services.drive, services.sheetsFactory, parameters);
+      return selectByDateAction(services.drive, services.sheetsFactory, parameters, services.monthSheetCache);
     case 'insertRows':
-      return insertRowsAction(services.drive, services.sheetsFactory, parameters);
+      return insertRowsAction(services.drive, services.sheetsFactory, parameters, services.monthSheetCache);
     case 'updateById':
-      return updateByIdAction(services.drive, services.sheetsFactory, parameters);
+      return updateByIdAction(services.drive, services.sheetsFactory, parameters, services.monthSheetCache);
     case 'listYears':
       return listYears(services.drive);
     case 'getSettings':
       return loadSettings(services.usersClient);
     case 'selectByName':
-      return selectByNameAction(services.drive, services.sheetsFactory, parameters);
+      return selectByNameAction(services.drive, services.sheetsFactory, parameters, services.monthSheetCache);
     case 'selectByNameForYear':
-      return selectByNameForYearAction(services.drive, services.sheetsFactory, parameters);
+      return selectByNameForYearAction(
+        services.drive,
+        services.sheetsFactory,
+        parameters,
+        services.monthSheetCache
+      );
     default:
       // DEVICE_ACTIONS/PERSONAL_ACTIONS のホワイトリストと不整合がある場合のみ到達する。
       throw new Error(`未実装の action です: ${action}`);

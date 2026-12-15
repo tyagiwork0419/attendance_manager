@@ -3,6 +3,7 @@ import { formatDateJST } from './dateFormat.js';
 import { columnLetter } from './google/a1.js';
 import type { DriveClient } from './google/drive.js';
 import type { SheetsClient } from './google/sheets.js';
+import type { MonthSheetCache } from './monthSheetCache.js';
 
 type AttendColumn = 'id' | 'name' | 'type' | 'dateTime' | 'status' | 'remarks';
 
@@ -191,13 +192,18 @@ export async function listYears(drive: DriveClient): Promise<number[]> {
 /** 年ファイルのスプレッドシートIDを解決する。無ければテンプレートから複製する。 */
 export async function resolveYearSpreadsheetId(
   drive: DriveClient,
-  fileName: string
+  fileName: string,
+  cache?: MonthSheetCache
 ): Promise<string> {
-  const existing = await drive.findFileInFolder(FOLDER_ID, fileName);
-  if (existing) {
-    return existing;
+  const cached = cache?.getYearId(fileName);
+  if (cached) {
+    return cached;
   }
-  return drive.copyFile(TEMPLATE_FILE_ID, fileName);
+
+  const existing = await drive.findFileInFolder(FOLDER_ID, fileName);
+  const id = existing ?? (await drive.copyFile(TEMPLATE_FILE_ID, fileName));
+  cache?.setYearId(fileName, id);
+  return id;
 }
 
 /**
@@ -208,10 +214,14 @@ export async function resolveMonthSheetClient(
   drive: DriveClient,
   sheetsClientFactory: (spreadsheetId: string) => SheetsClient,
   fileName: string,
-  sheetName: string
+  sheetName: string,
+  cache?: MonthSheetCache
 ): Promise<SheetsClient> {
-  const spreadsheetId = await resolveYearSpreadsheetId(drive, fileName);
+  const spreadsheetId = await resolveYearSpreadsheetId(drive, fileName, cache);
   const client = sheetsClientFactory(spreadsheetId);
-  await client.ensureSheetCopiedFrom(TEMPLATE_SHEET_NAME, sheetName);
+  if (!cache?.hasMonth(fileName, sheetName)) {
+    await client.ensureSheetCopiedFrom(TEMPLATE_SHEET_NAME, sheetName);
+    cache?.setMonth(fileName, sheetName);
+  }
   return client;
 }

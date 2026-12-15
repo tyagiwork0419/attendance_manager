@@ -12,6 +12,7 @@ import {
   updateRowById,
   updateStatusById,
 } from '../src/attendance.js';
+import { MonthSheetCache } from '../src/monthSheetCache.js';
 
 const HEADER = ['id', 'name', 'type', 'dateTime', 'status', 'remarks'];
 
@@ -216,5 +217,98 @@ describe('resolveMonthSheetClient', () => {
     expect(factory).toHaveBeenCalledWith('year-id');
     expect(sheetsClient.ensureSheetCopiedFrom).toHaveBeenCalledWith('template', '8月');
     expect(client).toBe(sheetsClient);
+  });
+});
+
+describe('resolveYearSpreadsheetId with a cache', () => {
+  it('looks the year file up once and then answers from the cache', async () => {
+    const drive = makeDriveClient({ findFileInFolder: vi.fn(async () => 'year-id') });
+    const cache = new MonthSheetCache();
+
+    expect(await resolveYearSpreadsheetId(drive, '2026年', cache)).toBe('year-id');
+    expect(await resolveYearSpreadsheetId(drive, '2026年', cache)).toBe('year-id');
+    expect(drive.findFileInFolder).toHaveBeenCalledTimes(1);
+  });
+
+  it('remembers the id of a file it had to copy from the template', async () => {
+    const drive = makeDriveClient({
+      findFileInFolder: vi.fn(async () => null),
+      copyFile: vi.fn(async () => 'new-id'),
+    });
+    const cache = new MonthSheetCache();
+
+    await resolveYearSpreadsheetId(drive, '2027年', cache);
+    expect(await resolveYearSpreadsheetId(drive, '2027年', cache)).toBe('new-id');
+    expect(drive.copyFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not remember a failed lookup', async () => {
+    const find = vi
+      .fn<(folderId: string, name: string) => Promise<string | null>>()
+      .mockRejectedValueOnce(new Error('drive down'))
+      .mockResolvedValueOnce('year-id');
+    const drive = makeDriveClient({ findFileInFolder: find });
+    const cache = new MonthSheetCache();
+
+    await expect(resolveYearSpreadsheetId(drive, '2026年', cache)).rejects.toThrow('drive down');
+    expect(await resolveYearSpreadsheetId(drive, '2026年', cache)).toBe('year-id');
+  });
+});
+
+describe('resolveMonthSheetClient with a cache', () => {
+  it('skips the drive lookup and the month-sheet check the second time', async () => {
+    const drive = makeDriveClient({ findFileInFolder: vi.fn(async () => 'year-id') });
+    const sheetsClient = makeSheetsClient([HEADER]);
+    const factory = vi.fn(() => sheetsClient);
+    const cache = new MonthSheetCache();
+
+    await resolveMonthSheetClient(drive, factory, '2026年', '8月', cache);
+    const again = await resolveMonthSheetClient(drive, factory, '2026年', '8月', cache);
+
+    expect(again).toBe(sheetsClient);
+    expect(drive.findFileInFolder).toHaveBeenCalledTimes(1);
+    expect(sheetsClient.ensureSheetCopiedFrom).toHaveBeenCalledTimes(1);
+  });
+
+  it('still checks a different month of the same year file', async () => {
+    const drive = makeDriveClient({ findFileInFolder: vi.fn(async () => 'year-id') });
+    const sheetsClient = makeSheetsClient([HEADER]);
+    const factory = vi.fn(() => sheetsClient);
+    const cache = new MonthSheetCache();
+
+    await resolveMonthSheetClient(drive, factory, '2026年', '8月', cache);
+    await resolveMonthSheetClient(drive, factory, '2026年', '9月', cache);
+
+    expect(drive.findFileInFolder).toHaveBeenCalledTimes(1);
+    expect(sheetsClient.ensureSheetCopiedFrom).toHaveBeenCalledTimes(2);
+    expect(sheetsClient.ensureSheetCopiedFrom).toHaveBeenLastCalledWith('template', '9月');
+  });
+
+  it('does not remember a month sheet that could not be created', async () => {
+    const drive = makeDriveClient({ findFileInFolder: vi.fn(async () => 'year-id') });
+    const sheetsClient = makeSheetsClient([HEADER]);
+    (sheetsClient.ensureSheetCopiedFrom as ReturnType<typeof vi.fn>)
+      .mockRejectedValueOnce(new Error('sheets down'))
+      .mockResolvedValue(undefined);
+    const factory = vi.fn(() => sheetsClient);
+    const cache = new MonthSheetCache();
+
+    await expect(resolveMonthSheetClient(drive, factory, '2026年', '8月', cache)).rejects.toThrow(
+      'sheets down'
+    );
+    await resolveMonthSheetClient(drive, factory, '2026年', '8月', cache);
+    expect(sheetsClient.ensureSheetCopiedFrom).toHaveBeenCalledTimes(2);
+  });
+
+  it('behaves as before when no cache is given', async () => {
+    const drive = makeDriveClient({ findFileInFolder: vi.fn(async () => 'year-id') });
+    const sheetsClient = makeSheetsClient([HEADER]);
+    const factory = vi.fn(() => sheetsClient);
+
+    await resolveMonthSheetClient(drive, factory, '2026年', '8月');
+    await resolveMonthSheetClient(drive, factory, '2026年', '8月');
+
+    expect(drive.findFileInFolder).toHaveBeenCalledTimes(2);
+    expect(sheetsClient.ensureSheetCopiedFrom).toHaveBeenCalledTimes(2);
   });
 });

@@ -86,6 +86,9 @@ npm run typecheck
 2. 新しいプロジェクトを作るとき、**Root Directory を `server`** に設定する
    （リポジトリ直下ではなく `server/` をVercelプロジェクトのルートにする）。
 3. Framework Preset は特に指定しなくてよい（`api/`配下がそのまま関数になる）。
+4. 関数の実行場所は `server/vercel.json` の `regions`（東京 `hnd1`）で決まる。
+   Google APIへの呼び出しが日本から行われ、往復が短くなる
+   （[ADR 0013](../docs/adr/0013-startup-loading-order.md)）。
 
 ### 4. 環境変数を設定する
 

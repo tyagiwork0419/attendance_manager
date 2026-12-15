@@ -6,6 +6,7 @@ import type { DriveClient } from '../src/google/drive.js';
 import type { CalendarClient } from '../src/google/calendar.js';
 import { currentJstYear } from '../src/actions/getEvents.js';
 import { HOLIDAY_HEADER, makeHolidaySheet } from './helpers/holidaySheet.js';
+import { MonthSheetCache } from '../src/monthSheetCache.js';
 
 const SECRET = 'test-secret';
 
@@ -568,5 +569,62 @@ describe('dispatch: holidays', () => {
     expect(result).toEqual({ ok: true, result: [{ date: `${year}/01/01 00:00:00`, name: '元日' }] });
     expect(fetchNationalHolidays).toHaveBeenCalledTimes(1);
     expect(sheet.holidayRows()).toHaveLength(2);
+  });
+});
+
+describe('dispatch: month sheet cache', () => {
+  const token = 'cache-token';
+  const request = (deviceToken: string) =>
+    JSON.stringify({
+      action: 'selectByDate',
+      deviceToken,
+      parameters: { fileName: '2026年', sheetName: '8月', dateTime: '2026/08/31 00:00:00' },
+    });
+
+  it('looks the year file up once across requests, but checks the device every time', async () => {
+    const usersClient = makeUsersClient([
+      DEVICE_HEADER,
+      [sha256Hex(token), '八木', '', '', '', 'FALSE'],
+    ]);
+    const services = makeServices({ usersClient, monthSheetCache: new MonthSheetCache() });
+
+    expect((await dispatch(request(token), services)).ok).toBe(true);
+    expect((await dispatch(request(token), services)).ok).toBe(true);
+
+    expect(services.drive.findFileInFolder).toHaveBeenCalledTimes(1);
+    const deviceReads = (usersClient.getValues as ReturnType<typeof vi.fn>).mock.calls.filter(
+      ([range]) => range === 'devices'
+    );
+    expect(deviceReads).toHaveLength(2);
+  });
+
+  it('rejects a revoked device on the second request even though the sheets are cached', async () => {
+    const rows = [DEVICE_HEADER, [sha256Hex(token), '八木', '', '', '', 'FALSE']];
+    const services = makeServices({
+      usersClient: makeUsersClient(rows),
+      monthSheetCache: new MonthSheetCache(),
+    });
+
+    expect((await dispatch(request(token), services)).ok).toBe(true);
+    rows[1] = [sha256Hex(token), '八木', '', '', '', 'TRUE'];
+    expect(await dispatch(request(token), services)).toEqual({
+      ok: false,
+      error: 'この端末は登録されていません',
+      code: 'device_unauthorized',
+    });
+  });
+
+  it('does not cache anything when the services have no cache', async () => {
+    const services = makeServices({
+      usersClient: makeUsersClient([
+        DEVICE_HEADER,
+        [sha256Hex(token), '八木', '', '', '', 'FALSE'],
+      ]),
+    });
+
+    await dispatch(request(token), services);
+    await dispatch(request(token), services);
+
+    expect(services.drive.findFileInFolder).toHaveBeenCalledTimes(2);
   });
 });

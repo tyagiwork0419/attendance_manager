@@ -20,6 +20,7 @@ import '../components/dialogs/delete_dialog.dart';
 import '../components/dialogs/login_dialog.dart';
 import '../components/dialogs/personal_device_dialog.dart';
 import '../components/dialogs/error_dialog.dart';
+import '../../services/startup.dart';
 import '../components/my_app_bar.dart';
 import 'settings_page.dart';
 
@@ -32,7 +33,8 @@ class MyHomePage extends StatefulWidget {
       required this.attendanceService,
       required this.onDeviceRevoked,
       this.initialDate,
-      this.fixedName});
+      this.fixedName,
+      this.onInitialLoaded});
 
   final String title;
   final AttendanceService attendanceService;
@@ -50,6 +52,11 @@ class MyHomePage extends StatefulWidget {
   /// タイムカードから開く場合、そのタイムカードの持ち主で固定したいため
   /// （共有端末の名前選択に頼ると、押し間違えて別人の分に打刻できてしまう）。
   final String? fixedName;
+
+  /// 最初の画面のデータが届いたあとに、一度だけ呼ばれる（届かなくても数秒後に呼ばれる）。
+  ///
+  /// 休日・設定の先読みなど、最初の画面に要らない読み込みを後に回すために使う。
+  final VoidCallback? onInitialLoaded;
 
   @override
   State<MyHomePage> createState() => _MyHomePageState();
@@ -154,9 +161,22 @@ class _MyHomePageState extends State<MyHomePage> {
       }
     });
 
+    // 最初の画面に必要な今日のデータを最優先にする。名前一覧・持ち主の情報・休日・設定は、
+    // それが届いてから（遅くても数秒後に）取りに行く。同時に何本も送ると、
+    // サーバーが同時に起動して、肝心の今日のデータが遅くなる。
+    final Future<void> first = _getByDateTime(_selectedDate);
+    first.whenComplete(hideSplash);
+    runAfterFirstLoad(first, _loadSecondary);
+  }
+
+  /// 最初のデータが届いたあとに読み込むもの。
+  void _loadSecondary() {
+    if (!mounted) {
+      return;
+    }
     _loadUserNames();
     _loadOwnerRole();
-    _getByDateTime(_selectedDate).whenComplete(hideSplash);
+    widget.onInitialLoaded?.call();
   }
 
   /// 個人端末の持ち主が管理者かを取得する。「設定」メニューを出すかの表示にだけ使うので、

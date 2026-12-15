@@ -11,6 +11,7 @@ import {
 import { parseJstDateTime } from '../dateFormat.js';
 import type { DriveClient } from '../google/drive.js';
 import type { SheetsClient } from '../google/sheets.js';
+import type { MonthSheetCache } from '../monthSheetCache.js';
 
 export type SheetsClientFactory = (spreadsheetId: string) => SheetsClient;
 
@@ -26,20 +27,34 @@ function str(value: unknown): string {
 export async function selectByDateAction(
   drive: DriveClient,
   sheetsFactory: SheetsClientFactory,
-  args: FileSheetArgs & { dateTime?: unknown }
+  args: FileSheetArgs & { dateTime?: unknown },
+  cache?: MonthSheetCache
 ): Promise<AttendRecord[]> {
   const sheetName = str(args.sheetName);
-  const client = await resolveMonthSheetClient(drive, sheetsFactory, str(args.fileName), sheetName);
+  const client = await resolveMonthSheetClient(
+    drive,
+    sheetsFactory,
+    str(args.fileName),
+    sheetName,
+    cache
+  );
   return selectByDate(client, sheetName, parseJstDateTime(str(args.dateTime)));
 }
 
 export async function selectByNameAction(
   drive: DriveClient,
   sheetsFactory: SheetsClientFactory,
-  args: FileSheetArgs & { name?: unknown }
+  args: FileSheetArgs & { name?: unknown },
+  cache?: MonthSheetCache
 ): Promise<AttendRecord[]> {
   const sheetName = str(args.sheetName);
-  const client = await resolveMonthSheetClient(drive, sheetsFactory, str(args.fileName), sheetName);
+  const client = await resolveMonthSheetClient(
+    drive,
+    sheetsFactory,
+    str(args.fileName),
+    sheetName,
+    cache
+  );
   return selectByName(client, sheetName, str(args.name));
 }
 
@@ -52,10 +67,11 @@ export async function selectByNameAction(
 export async function selectByNameForYearAction(
   drive: DriveClient,
   sheetsFactory: SheetsClientFactory,
-  args: { fileName?: unknown; name?: unknown }
+  args: { fileName?: unknown; name?: unknown },
+  cache?: MonthSheetCache
 ): Promise<AttendRecord[]> {
   const name = str(args.name);
-  const spreadsheetId = await resolveYearSpreadsheetId(drive, str(args.fileName));
+  const spreadsheetId = await resolveYearSpreadsheetId(drive, str(args.fileName), cache);
   const client = sheetsFactory(spreadsheetId);
   const sheetNames = await client.listSheetNames();
 
@@ -81,13 +97,20 @@ interface PunchPostData {
 export async function insertRowsAction(
   drive: DriveClient,
   sheetsFactory: SheetsClientFactory,
-  args: FileSheetArgs & { postData?: PunchPostData }
+  args: FileSheetArgs & { postData?: PunchPostData },
+  cache?: MonthSheetCache
 ): Promise<AttendRecord[]> {
   const sheetName = str(args.sheetName);
   const postData = args.postData ?? {};
   const dateTimeStr = str(postData.dateTime);
 
-  const client = await resolveMonthSheetClient(drive, sheetsFactory, str(args.fileName), sheetName);
+  const client = await resolveMonthSheetClient(
+    drive,
+    sheetsFactory,
+    str(args.fileName),
+    sheetName,
+    cache
+  );
   await insertRow(client, sheetName, {
     name: str(postData.name),
     type: str(postData.type),
@@ -111,14 +134,21 @@ interface UpdatePostData {
 export async function updateByIdAction(
   drive: DriveClient,
   sheetsFactory: SheetsClientFactory,
-  args: FileSheetArgs & { postData?: UpdatePostData }
+  args: FileSheetArgs & { postData?: UpdatePostData },
+  cache?: MonthSheetCache
 ): Promise<AttendRecord[]> {
   const sheetName = str(args.sheetName);
   const postData = args.postData ?? {};
   const id = Number(postData.id);
   const dateTimeStr = str(postData.dateTime);
 
-  const client = await resolveMonthSheetClient(drive, sheetsFactory, str(args.fileName), sheetName);
+  const client = await resolveMonthSheetClient(
+    drive,
+    sheetsFactory,
+    str(args.fileName),
+    sheetName,
+    cache
+  );
   await updateRowById(client, sheetName, id, {
     status: str(postData.status),
     remarks: typeof postData.remarks === 'string' ? postData.remarks : undefined,

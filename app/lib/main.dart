@@ -39,15 +39,16 @@ class _MyAppState extends State<MyApp> {
   void initState() {
     super.initState();
     _isDeviceRegistered = widget.attendanceService.isDeviceRegistered;
-    if (_isDeviceRegistered) {
-      _startSession();
-    } else {
+    if (!_isDeviceRegistered) {
       // 登録画面にはデータ待ちが無いので、最初のフレームで消す。
       WidgetsBinding.instance.addPostFrameCallback((_) => hideSplash());
     }
   }
 
-  /// 祝日カレンダーと設定の先読み。失敗しても打刻はできるので画面は止めない。
+  /// 休日と設定の先読み。失敗しても打刻はできるので画面は止めない。
+  ///
+  /// 最初の画面の今日のデータを最優先にするため、起動直後ではなく、
+  /// ホーム画面がそのデータを受け取ったあと（onInitialLoaded）に呼ばれる。
   void _startSession() {
     widget.attendanceService.getEvents().catchError((Object e) {
       debugPrint('getEvents failed: $e');
@@ -61,7 +62,6 @@ class _MyAppState extends State<MyApp> {
     setState(() {
       _isDeviceRegistered = true;
     });
-    _startSession();
   }
 
   /// 端末が失効していた場合に登録画面へ戻す。
@@ -91,7 +91,8 @@ class _MyAppState extends State<MyApp> {
             ? MyHomePage(
                 title: '勤怠管理',
                 attendanceService: widget.attendanceService,
-                onDeviceRevoked: _onDeviceRevoked)
+                onDeviceRevoked: _onDeviceRevoked,
+                onInitialLoaded: _startSession)
             : DeviceRegistrationPage(
                 attendanceService: widget.attendanceService,
                 onRegistered: _onRegistered));

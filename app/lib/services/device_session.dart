@@ -9,7 +9,8 @@ import 'device_storage.dart';
 /// 消えるのは、ブラウザのデータを削除したとき、別のブラウザや
 /// シークレットウィンドウで開いたとき、明示的に登録解除したとき。
 class DeviceSession {
-  static const String _tokenKey = 'attendance.deviceToken';
+  /// 端末トークンの保存キー。index.html の先読みスクリプトも同じキーで読む。
+  static const String tokenKey = 'attendance.deviceToken';
   static const String _userKey = 'attendance.deviceUser';
 
   final DeviceStorage _storage;
@@ -29,7 +30,7 @@ class DeviceSession {
   /// 起動時に一度だけ呼ぶ。
   void load() {
     final DeviceStorage storage = _storage;
-    final String? token = storage.read(_tokenKey);
+    final String? token = storage.read(tokenKey);
     _token = (token == null || token.isEmpty) ? null : token;
 
     final String? user = storage.read(_userKey);
@@ -41,7 +42,7 @@ class DeviceSession {
     _user = (user == null || user.isEmpty) ? null : user;
 
     final DeviceStorage storage = _storage;
-    storage.write(_tokenKey, token);
+    storage.write(tokenKey, token);
     if (_user == null) {
       storage.remove(_userKey);
     } else {
@@ -55,7 +56,7 @@ class DeviceSession {
     _user = null;
 
     final DeviceStorage storage = _storage;
-    storage.remove(_tokenKey);
+    storage.remove(tokenKey);
     storage.remove(_userKey);
   }
 }

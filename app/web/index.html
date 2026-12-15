@@ -38,6 +38,49 @@
     // The value below is injected by flutter build, do not touch.
     var serviceWorkerVersion = null;
   </script>
+  <script>
+    // 起動を速くするため、Flutter 本体（数百KB）の読み込みと並行して、今日のデータを
+    // 先に取りに行く。結果は window.__prefetch に置き、Dart 側（prefetch_web.dart）が
+    // 同じ要求のときだけ、一度だけ使う。端末が未登録なら何もしない。
+    // 失敗しても、Dart 側が通常どおり通信するので影響しない。
+    // URL・保存キー・鍵の形式は Dart 側（constants.dart / device_session.dart /
+    // prefetch_policy.dart）と同じにする。test/web/index_html_test.dart が確かめる。
+    (function () {
+      try {
+        var token = window.localStorage.getItem('attendance.deviceToken');
+        if (!token) { return; }
+
+        var url = 'https://attendance-manager-backend-kappa.vercel.app/api/exec';
+        var now = new Date();
+        function pad(n) { return (n < 10 ? '0' : '') + n; }
+        var fileName = now.getFullYear() + '年';
+        var sheetName = (now.getMonth() + 1) + '月';
+        var day = now.getFullYear() + '/' + pad(now.getMonth() + 1) + '/' + pad(now.getDate());
+        var dateTime = day + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+
+        var promise = fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'selectByDate',
+            parameters: { fileName: fileName, sheetName: sheetName, dateTime: dateTime },
+            deviceToken: token
+          })
+        }).then(function (response) {
+          return response.ok ? response.text() : null;
+        }).catch(function () {
+          return null;
+        });
+
+        window.__prefetch = {
+          url: url,
+          key: 'selectByDate|' + fileName + '|' + sheetName + '|' + day,
+          at: Date.now(),
+          promise: promise
+        };
+      } catch (e) {}
+    })();
+  </script>
   <!-- This script adds the flutter initialization JS code -->
   <script src="flutter.js" defer></script>
   <style>

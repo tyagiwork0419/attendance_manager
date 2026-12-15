@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'device_session.dart';
+import 'prefetch.dart';
+import 'prefetch_policy.dart';
 
 /// GAS からのエラー応答。
 class GasException implements Exception {
@@ -22,6 +24,9 @@ class GasException implements Exception {
   String toString() => message;
 }
 
+/// 先読みした応答本文を受け取る関数。[url] と [key] が合うときだけ本文を返す。
+typedef PrefetchTake = Future<String?> Function(String url, String key);
+
 /// GAS Web アプリとの通信を担う。
 ///
 /// クライアントは認証情報を一切保持しない。GAS 側が所有者権限で動作するため、
@@ -38,9 +43,13 @@ class GasClient {
 
   final http.Client _http;
 
-  /// [httpClient] はテストで通信を差し替えるためのもの。
-  GasClient(this._webAppUrl, this._device, {http.Client? httpClient})
-      : _http = httpClient ?? http.Client();
+  final PrefetchTake _prefetch;
+
+  /// [httpClient] と [prefetch] は、テストで通信と先読みを差し替えるためのもの。
+  GasClient(this._webAppUrl, this._device,
+      {http.Client? httpClient, PrefetchTake? prefetch})
+      : _http = httpClient ?? http.Client(),
+        _prefetch = prefetch ?? takePrefetched;
 
   bool get isAuthenticated => _sessionToken != null;
 
@@ -78,9 +87,15 @@ class GasClient {
       throw GasException('通信に失敗しました (HTTP ${response.statusCode})');
     }
 
+    return _decode(response.body);
+  }
+
+  /// サーバーの応答本文（JSON）を解釈して、成功なら result を返し、失敗なら例外にする。
+  /// 通信した応答と、先読みした応答の、どちらにも同じ解釈を使う。
+  dynamic _decode(String body) {
     final Map<String, dynamic> decoded;
     try {
-      decoded = json.decode(response.body) as Map<String, dynamic>;
+      decoded = json.decode(body) as Map<String, dynamic>;
     } catch (_) {
       // GAS が HTML のエラーページを返した場合など。
       throw GasException('サーバーの応答を解釈できませんでした');
@@ -346,6 +361,29 @@ class GasClient {
     clearSession();
   }
 
+  /// 先読みした応答があれば、その result を返す（無ければ null）。
+  ///
+  /// 先読みが失敗していた・エラーだった・壊れていたときは null を返し、呼び出し側が
+  /// 通常どおり通信し直す。ただし端末の失効は、やり直しても同じなのでそのまま例外にする。
+  Future<dynamic> _fromPrefetch(String functionName, Object parameters) async {
+    final String? key = prefetchKey(functionName, parameters);
+    if (key == null) {
+      return null;
+    }
+    final String? body = await _prefetch(_webAppUrl, key);
+    if (body == null) {
+      return null;
+    }
+    try {
+      return _decode(body);
+    } on GasException catch (e) {
+      if (e.isDeviceUnauthorized) {
+        rethrow;
+      }
+      return null;
+    }
+  }
+
   /// データ操作を呼び出す。戻り値は既存の呼び出し側に合わせて JSON 文字列。
   ///
   /// 端末が失効していた場合はローカルの登録も破棄する。そうしないと
@@ -361,7 +399,8 @@ class GasClient {
     }
 
     try {
-      final dynamic result = await _send(payload);
+      final dynamic result =
+          await _fromPrefetch(functionName, parameters) ?? await _send(payload);
       return result is String ? result : json.encode(result);
     } on GasException catch (e) {
       if (e.isDeviceUnauthorized) {
