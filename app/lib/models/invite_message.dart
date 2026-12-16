@@ -25,6 +25,10 @@ String buildInviteMessage({
 }
 
 /// LINE の共有画面を開く URL。本文は URL エンコードして渡す。
+///
+/// `Uri.https` のクエリは、空白を `+`（フォーム形式）にする。LINE の共有画面はこれを
+/// 空白に戻さず、「パスワード:+222222」のように `+` がそのまま出てしまう。
+/// そのため、空白を `%20` にする `Uri.encodeComponent` で、本文を自分でエンコードする。
 String buildLineShareUrl(String text) {
-  return Uri.https('line.me', '/R/share', {'text': text}).toString();
+  return 'https://line.me/R/share?text=${Uri.encodeComponent(text)}';
 }

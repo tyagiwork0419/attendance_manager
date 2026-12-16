@@ -593,6 +593,8 @@ class _MyHomePageState extends State<MyHomePage> {
             attendanceService: _attendanceService,
             userNames: _userNames,
             initialName: _attendanceService.deviceUser,
+            // ログイン中（個人端末の持ち主を含む）は、変更する人が決まっているので選ばせない。
+            fixedName: _viewName,
           );
         });
 

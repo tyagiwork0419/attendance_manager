@@ -13,11 +13,16 @@ class ChangePasswordDialog extends StatefulWidget {
   /// 端末が個人名義なら、その名前を初期選択にする。
   final String? initialName;
 
+  /// ログイン中など、変更する人が決まっているときの名前。指定すると、名前は選ばせず、
+  /// この名前で変更する（[userNames] や [initialName] は使わない）。
+  final String? fixedName;
+
   const ChangePasswordDialog({
     super.key,
     required this.attendanceService,
     required this.userNames,
     this.initialName,
+    this.fixedName,
   });
 
   @override
@@ -40,9 +45,10 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
     // DropdownButtonFormField は items に無い value を渡すとアサーションで落ちる。
     // 端末の名義がシートから消えている場合があるので、候補に含まれるか確かめる。
     final String? initial = widget.initialName;
-    _selectedName = (initial != null && widget.userNames.contains(initial))
-        ? initial
-        : (widget.userNames.isEmpty ? null : widget.userNames.first);
+    _selectedName = widget.fixedName ??
+        ((initial != null && widget.userNames.contains(initial))
+            ? initial
+            : (widget.userNames.isEmpty ? null : widget.userNames.first));
   }
 
   @override
@@ -116,17 +122,23 @@ class _ChangePasswordDialogState extends State<ChangePasswordDialog> {
                   child: Text(_errorMessage!,
                       style: const TextStyle(color: Colors.red)),
                 ),
-              DropdownButtonFormField<String>(
-                value: _selectedName,
-                decoration: const InputDecoration(labelText: '名前'),
-                items: widget.userNames
-                    .map((name) =>
-                        DropdownMenuItem(value: name, child: Text(name)))
-                    .toList(),
-                onChanged: _isSubmitting
-                    ? null
-                    : (value) => setState(() => _selectedName = value),
-              ),
+              if (widget.fixedName != null)
+                InputDecorator(
+                  decoration: const InputDecoration(labelText: '名前'),
+                  child: Text(widget.fixedName!),
+                )
+              else
+                DropdownButtonFormField<String>(
+                  value: _selectedName,
+                  decoration: const InputDecoration(labelText: '名前'),
+                  items: widget.userNames
+                      .map((name) =>
+                          DropdownMenuItem(value: name, child: Text(name)))
+                      .toList(),
+                  onChanged: _isSubmitting
+                      ? null
+                      : (value) => setState(() => _selectedName = value),
+                ),
               TextField(
                 controller: _currentController,
                 obscureText: true,

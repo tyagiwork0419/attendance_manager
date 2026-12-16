@@ -41,4 +41,19 @@ void main() {
     final Uri parsed = Uri.parse(url);
     expect(parsed.queryParameters['text'], '名前: 大滝\nURL: https://a.test/?q=1');
   });
+
+  test('LINE の共有URLでは、空白を + にしない（LINE は + をそのまま表示する）', () {
+    final String text = buildInviteMessage(
+      appUrl: 'https://example.github.io/attendance_manager/',
+      name: '大滝',
+      password: 'a+b c',
+    );
+    final String url = buildLineShareUrl(text);
+
+    expect(url, isNot(contains('+')));
+    expect(url, contains('%20'));
+    // 本文の + は %2B になり、受け取った側で元の + に戻る。
+    expect(url, contains('%2B'));
+    expect(url, 'https://line.me/R/share?text=${Uri.encodeComponent(text)}');
+  });
 }
