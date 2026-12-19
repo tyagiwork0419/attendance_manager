@@ -82,6 +82,11 @@ class AttendanceService {
     _gasClient.clearSession();
   }
 
+  /// 覚えていたログインがあれば戻し、その人の名前を返す（無ければ null）。起動時に一度呼ぶ。
+  String? restoreLogin() {
+    return _gasClient.restoreLogin();
+  }
+
   /// 本人確認したユーザーが管理者か（直近の [login] の結果）。
   bool get isSessionAdmin => _gasClient.isSessionAdmin;
 

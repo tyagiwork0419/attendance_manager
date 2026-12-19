@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SheetsClient } from '../src/google/sheets.js';
 import {
+  MAX_SESSION_TTL_SECONDS,
   SETTINGS_DEFAULTS,
   loadSettings,
   saveSettings,
@@ -76,11 +77,22 @@ describe('validateSettings', () => {
     expect(validateSettings({ minPasswordLength: 1000 }, current).minPasswordLength).toBe(100);
   });
 
-  it('rounds and clamps sessionTtlSeconds to [60, 21600]', () => {
+  it('rounds and clamps sessionTtlSeconds to [60, 30 days]', () => {
+    const thirtyDays = 30 * 24 * 60 * 60;
     expect(validateSettings({ sessionTtlSeconds: 10 }, current).sessionTtlSeconds).toBe(60);
-    expect(validateSettings({ sessionTtlSeconds: 999999 }, current).sessionTtlSeconds).toBe(
-      21600
-    );
+    expect(
+      validateSettings({ sessionTtlSeconds: thirtyDays }, current).sessionTtlSeconds
+    ).toBe(thirtyDays);
+    expect(
+      validateSettings({ sessionTtlSeconds: thirtyDays + 1 }, current).sessionTtlSeconds
+    ).toBe(thirtyDays);
+    // 以前の上限（6時間）の値は、そのまま使える。
+    expect(validateSettings({ sessionTtlSeconds: 21600 }, current).sessionTtlSeconds).toBe(21600);
+  });
+
+  it('defaults sessionTtlSeconds to 30 days and exports the same cap', () => {
+    expect(SETTINGS_DEFAULTS.sessionTtlSeconds).toBe(30 * 24 * 60 * 60);
+    expect(MAX_SESSION_TTL_SECONDS).toBe(30 * 24 * 60 * 60);
   });
 
   it('trims companyHolidayCalendarId when provided', () => {

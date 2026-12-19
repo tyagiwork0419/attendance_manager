@@ -194,7 +194,7 @@ docker compose run --rm clasp push
 |---|---|
 | 所定労働時間(時間/日) | 8 |
 | パスワード最低文字数 | 6 |
-| 本人確認セッションの有効期限 | 6時間（上限） |
+| 本人確認セッションの有効期限 | 30日（上限・既定）。以前は6時間（[ADR 0014](../docs/adr/0014-remember-login.md)） |
 | 会社の休日カレンダーID（初回の移行でだけ読む。以後の休日は `holidays` シートと設定画面の「休日」で管理。[ADR 0012](../docs/adr/0012-own-holiday-list.md)） | `50oe6kjcmt9nmjlagbab00af7c@group.calendar.google.com` |
 | 有休の年間付与日数（全社一律） | 10日 |
 | 有休の付与日（月/日） | 9/1 |

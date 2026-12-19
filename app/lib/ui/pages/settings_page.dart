@@ -58,7 +58,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _minPasswordLengthController =
         TextEditingController(text: _numStr(s['minPasswordLength'], 6, fractionDigits: 0));
     // 保存値は秒。画面では時間で見せる方が分かりやすい。
-    final double ttlSeconds = _numOr(s['sessionTtlSeconds'], 21600);
+    final double ttlSeconds = _numOr(s['sessionTtlSeconds'], 2592000);
     _sessionHoursController =
         TextEditingController(text: (ttlSeconds / 3600).toStringAsFixed(1));
     _calendarIdController = TextEditingController(
@@ -167,7 +167,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _minPasswordLengthController.text =
             _numStr(s['minPasswordLength'], 6, fractionDigits: 0);
         _sessionHoursController.text =
-            (_numOr(s['sessionTtlSeconds'], 21600) / 3600).toStringAsFixed(1);
+            (_numOr(s['sessionTtlSeconds'], 2592000) / 3600).toStringAsFixed(1);
         _calendarIdController.text =
             (s['companyHolidayCalendarId'] ?? '').toString();
         _paidHolidayDaysController.text =
@@ -250,7 +250,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   _numberField('パスワード最低文字数', _minPasswordLengthController),
                   _numberField('本人確認セッションの有効期限（時間）', _sessionHoursController,
-                      helperText: '上限6時間'),
+                      helperText: '上限720時間（30日）。ログインした人をログアウトするまで保つには、長くする'),
                   const Padding(
                     padding: EdgeInsets.only(top: 16, bottom: 4),
                     child: Text('カレンダー',

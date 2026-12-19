@@ -32,7 +32,8 @@ describe('login', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.result.name).toBe('八木');
-    expect(result.result.expiresIn).toBe(21600);
+    // ログアウトするまで保つため、既定は 30 日。
+    expect(result.result.expiresIn).toBe(30 * 24 * 60 * 60);
     expect(verifySessionToken(result.result.token, secret)).toEqual({ name: '八木' });
   });
 

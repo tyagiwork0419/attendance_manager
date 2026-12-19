@@ -17,12 +17,6 @@ export const HOLIDAYS_SHEET_NAME = 'holidays';
 
 export const TIMEZONE = 'Asia/Tokyo';
 
-/** 本人確認セッションの既定の有効期間(秒)。管理者設定で上書きされる。 */
-export const DEFAULT_SESSION_TTL_SECONDS = 21600;
-
-/** サーバー側で許容するセッション有効期間の上限(秒)。 */
-export const MAX_SESSION_TTL_SECONDS = 21600;
-
 function requiredEnv(name: string): string {
   const value = process.env[name];
   if (!value) {

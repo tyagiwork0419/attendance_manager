@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'device_session.dart';
+import 'device_storage.dart';
+import 'login_store.dart';
 import 'prefetch.dart';
 import 'prefetch_policy.dart';
 
@@ -45,11 +47,22 @@ class GasClient {
 
   final PrefetchTake _prefetch;
 
-  /// [httpClient] と [prefetch] は、テストで通信と先読みを差し替えるためのもの。
+  /// ログインした人を覚えておく（更新しても、閉じても、ログアウトするまで保つ）。
+  final LoginStore _loginStore;
+
+  final int Function() _nowMs;
+
+  /// [httpClient]・[prefetch]・[loginStore]・[nowMs] は、テストで通信・先読み・保存先・時計を
+  /// 差し替えるためのもの。
   GasClient(this._webAppUrl, this._device,
-      {http.Client? httpClient, PrefetchTake? prefetch})
+      {http.Client? httpClient,
+      PrefetchTake? prefetch,
+      LoginStore? loginStore,
+      int Function()? nowMs})
       : _http = httpClient ?? http.Client(),
-        _prefetch = prefetch ?? takePrefetched;
+        _prefetch = prefetch ?? takePrefetched,
+        _loginStore = loginStore ?? LoginStore(DeviceStorage()),
+        _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   bool get isAuthenticated => _sessionToken != null;
 
@@ -60,9 +73,23 @@ class GasClient {
 
   bool get isSessionAdmin => _sessionIsAdmin;
 
+  /// ログアウト。覚えていたログインも消す。
   void clearSession() {
     _sessionToken = null;
     _sessionIsAdmin = false;
+    _loginStore.clear();
+  }
+
+  /// 覚えていたログインがあれば、セッションとして戻し、その人の名前を返す（無ければ null）。
+  /// 期限が切れていたら戻さない。起動時に一度呼ぶ。
+  String? restoreLogin() {
+    final SavedLogin? saved = _loginStore.load();
+    if (saved == null) {
+      return null;
+    }
+    _sessionToken = saved.token;
+    _sessionIsAdmin = saved.isAdmin;
+    return saved.name;
   }
 
   /// CORS プリフライト(OPTIONS)を避けるため text/plain で送る。
@@ -133,6 +160,17 @@ class GasClient {
       final Map<String, dynamic> map = result as Map<String, dynamic>;
       _sessionToken = map['token'] as String;
       _sessionIsAdmin = map['isAdmin'] == true;
+
+      // サーバーが返した有効期限まで、この人を覚えておく。期限が分からなければ覚えない。
+      final Object? expiresIn = map['expiresIn'];
+      if (expiresIn is num) {
+        _loginStore.save(SavedLogin(
+          name: (map['name'] as String?) ?? name,
+          token: _sessionToken!,
+          isAdmin: _sessionIsAdmin,
+          expiresAtMs: _nowMs() + (expiresIn * 1000).toInt(),
+        ));
+      }
       return true;
     } on GasException catch (e) {
       if (e.code == 'invalid_credentials') {

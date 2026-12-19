@@ -19,8 +19,14 @@ export interface Settings {
   paidHolidayExpirationYears: number;
 }
 
-/** CacheService.put の上限を引き継いだ、セッション有効期限の上限(秒)。 */
-export const MAX_SESSION_TTL_SECONDS = 21600;
+/**
+ * セッション有効期限の上限(秒)。30日。
+ *
+ * ログインした人をブラウザに覚えて、ログアウトするまで（更新しても、閉じても）保つため、
+ * 以前の 6 時間から延ばした（docs/adr/0014-remember-login.md）。
+ * 設定シートに保存済みの値は変わらないので、延ばすには設定画面で変更する。
+ */
+export const MAX_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 export const SETTINGS_DEFAULTS: Settings = {
   standardWorkHoursPerDay: 8,

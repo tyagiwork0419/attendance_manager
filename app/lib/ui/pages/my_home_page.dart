@@ -146,6 +146,18 @@ class _MyHomePageState extends State<MyHomePage> {
 
     _attendanceService = widget.attendanceService;
 
+    // 前にログインした人を覚えていれば、更新しても閉じても、その人の画面にする
+    // （ログアウトするか、ログインの期限が切れるまで）。タイムカードから開いた画面は名前固定なので対象外。
+    // 個人端末の持ち主より、ログインした人を優先するため、ログアウト状態（持ち主を外す）にしておく。
+    if (widget.fixedName == null) {
+      final String? restored = _attendanceService.restoreLogin();
+      if (restored != null) {
+        _loggedInName = restored;
+        _loggedInIsAdmin = _attendanceService.isSessionAdmin;
+        _loggedOut = true;
+      }
+    }
+
     DateTime now = DateTime.now();
     _clockDate = now;
     _selectedDate = widget.initialDate ?? now;
@@ -537,7 +549,8 @@ class _MyHomePageState extends State<MyHomePage> {
       return;
     }
 
-    // 名義が共有になるので、個人の画面の状態を捨てて描き直す。
+    // 名義が共有になるので、個人の画面の状態を捨てて描き直す。覚えていたログインも消す。
+    _attendanceService.logout();
     setState(() {
       _loggedInName = null;
       _loggedInIsAdmin = false;
@@ -570,7 +583,8 @@ class _MyHomePageState extends State<MyHomePage> {
       return;
     }
 
-    // 名義が変わるので、個人の画面の状態を作り直す。
+    // 名義が変わるので、個人の画面の状態を作り直す。覚えていたログインも消す。
+    _attendanceService.logout();
     setState(() {
       _loggedInName = null;
       _loggedInIsAdmin = false;
